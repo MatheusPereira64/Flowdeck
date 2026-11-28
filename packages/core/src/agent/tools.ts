@@ -92,6 +92,15 @@ const compactCard = (c: { id: string; title: string; priority: string; dueDate: 
   labelIds: c.labelIds,
 });
 
+const recurrenceArg = z
+  .object({
+    freq: z.enum(['daily', 'weekdays', 'weekly', 'monthly', 'interval']).describe('daily=todo dia, weekdays=dias úteis, weekly=semanal (use weekdays), monthly=mensal, interval=a cada N dias'),
+    interval: z.number().int().min(1).optional().describe('a cada N dias/semanas/meses'),
+    weekdays: z.array(z.number().int().min(0).max(6)).optional().describe('0=domingo ... 6=sábado (para weekly)'),
+    until: z.string().optional().describe('data final YYYY-MM-DD'),
+  })
+  .describe('Repetição: ao concluir o card, a próxima ocorrência é criada automaticamente');
+
 const dateArg = z.string().describe('Data ISO 8601, ex.: 2026-12-01 ou 2026-12-01T18:00:00-04:00');
 const statusEnum = z.enum(['todo', 'doing', 'done', 'blocked']);
 const shapeSchema = z.object({
@@ -178,6 +187,7 @@ export const agentTools: AgentTool[] = [
       color: z.string().optional().describe('Cor da capa #RRGGBB'),
       labelIds: z.array(z.string()).optional(),
       checklist: z.array(z.string()).optional().describe('Itens de checklist (texto)'),
+      recurrence: recurrenceArg.optional(),
     },
     run: async ({ board, column, checklist, ...rest }, { db, actor }) => {
       const { col } = await resolveColumn(db, board, column);
@@ -186,7 +196,7 @@ export const agentTools: AgentTool[] = [
   }),
   tool({
     name: 'update_card',
-    description: 'Atualiza campos de um card. Para limpar prazo, envie dueDate: null.',
+    description: 'Atualiza campos de um card. Para limpar prazo, envie dueDate: null. Para parar de repetir, recurrence: null.',
     shape: {
       cardId: z.string(),
       title: z.string().optional(),
@@ -197,6 +207,7 @@ export const agentTools: AgentTool[] = [
       color: z.string().nullable().optional().describe('Cor da capa #RRGGBB'),
       labelIds: z.array(z.string()).optional(),
       archived: z.boolean().optional(),
+      recurrence: recurrenceArg.nullable().optional(),
     },
     run: ({ cardId, ...rest }, { db, actor }) => updateCard(db, cardId, rest, actor),
   }),

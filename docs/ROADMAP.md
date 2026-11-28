@@ -18,8 +18,8 @@ Objetivo: o Flowdeck lembrar e repetir as coisas por você.
 
 | Item | Descrição | Status |
 | --- | --- | --- |
-| Cards recorrentes | Repetir por dia, dias úteis, semana (dias escolhidos), mês ou intervalo. Ao concluir, cria a próxima ocorrência com o checklist zerado. Agentes podem definir recorrência. | 🚧 |
-| Visão "Meu dia" | Atrasados, hoje, em andamento e próximos dias de **todos** os quadros, com ações rápidas (concluir, adiar para amanhã) e "planejar meu dia com o agente". | ⏳ |
+| Cards recorrentes | Repetir por dia, dias úteis, semana (dias escolhidos), mês ou intervalo. Ao concluir, cria a próxima ocorrência com o checklist zerado. Agentes podem definir recorrência. | ✅ |
+| Visão "Meu dia" | Atrasados, hoje, em andamento e próximos dias de **todos** os quadros, com ações rápidas (concluir, adiar para amanhã) e "planejar meu dia com o agente". | 🚧 |
 | Lembretes | Notificações do navegador para prazos (no horário e com antecedência configurável) e um resumo diário. | ⏳ |
 
 ## Etapa 2 — Agentes proativos ⏳

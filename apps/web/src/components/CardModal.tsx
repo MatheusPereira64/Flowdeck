@@ -1,4 +1,5 @@
-import type { Activity, BoardDetail, Card, CardComment, ChecklistItem, Priority } from '@kanban/core/types';
+import type { Activity, BoardDetail, Card, CardComment, ChecklistItem, Priority, Recurrence, RecurrenceFreq } from '@kanban/core/types';
+import { describeRecurrence, nextDue } from '../lib/recurrence';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlignLeft,
@@ -15,6 +16,7 @@ import {
   LayoutTemplate,
   MessageSquare,
   MoreHorizontal,
+  Repeat,
   Plus,
   Share2,
   Tag,
@@ -37,6 +39,7 @@ const ACTION_TEXT: Record<string, string> = {
   'card.moved_in': 'trouxe este card de outro quadro para',
   'card.moved_out': 'moveu este card para outro quadro',
   'card.commented': 'comentou',
+  'card.recurred': 'criou esta ocorrência (card recorrente)',
 };
 
 const btn =
@@ -57,7 +60,7 @@ export function CardModal({ card, board, onClose }: Props) {
         role="dialog"
         aria-modal="true"
         aria-label={card.title}
-        className="w-full max-w-5xl overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+        className="mb-8 w-full max-w-5xl rounded-xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <CardBody key={card.id} card={card} board={board} onClose={onClose} />
@@ -76,7 +79,7 @@ function CardBody({ card, board, onClose }: { card: Card; board: BoardDetail; on
   const update = useMutation({ mutationFn: (patch: CardPatch) => api.cards.update(card.id, patch), onSuccess: refresh });
   const move = useMutation({ mutationFn: (columnId: string) => api.cards.move(card.id, columnId, 0), onSuccess: refresh });
 
-  const [pop, setPop] = useState<null | 'cover' | 'actions' | 'labels' | 'dates' | 'priority' | 'add'>(null);
+  const [pop, setPop] = useState<null | 'cover' | 'actions' | 'labels' | 'dates' | 'priority' | 'add' | 'repeat'>(null);
   const close = () => setPop(null);
   const [showChecklist, setShowChecklist] = useState(card.checklist.length > 0);
 
@@ -94,7 +97,7 @@ function CardBody({ card, board, onClose }: { card: Card; board: BoardDetail; on
   return (
     <>
       {/* Capa */}
-      <div className={`relative ${card.color ? 'h-28' : 'h-14 border-b border-zinc-200 dark:border-zinc-800'}`} style={card.color ? { background: card.color } : undefined}>
+      <div className={`relative rounded-t-xl ${card.color ? 'h-28' : 'h-14 border-b border-zinc-200 dark:border-zinc-800'}`} style={card.color ? { background: card.color } : undefined}>
         <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
           <label className="relative">
             <span className="sr-only">Status</span>
@@ -169,12 +172,14 @@ function CardBody({ card, board, onClose }: { card: Card; board: BoardDetail; on
                     }}
                   />
                   <MenuItem icon={<Flag className="size-4" />} label="Prioridade" hint="Urgente, alta, média..." onClick={() => setPop('priority')} />
+                  <MenuItem icon={<Repeat className="size-4" />} label="Repetir" hint="Todo dia, semana, mês..." onClick={() => setPop('repeat')} />
                   <MenuItem icon={<ImageIcon className="size-4" />} label="Capa" hint="Cor no topo do card" onClick={() => setPop('cover')} />
                 </div>
               </Popover>
               <LabelsPopover open={pop === 'labels'} onClose={close} card={card} board={board} onChange={(labelIds) => update.mutate({ labelIds })} />
               <DatesPopover open={pop === 'dates'} onClose={close} card={card} onSave={(patch) => update.mutate(patch)} />
               <PriorityPopover open={pop === 'priority'} onClose={close} value={card.priority} onChange={(priority) => update.mutate({ priority })} />
+              <RepeatPopover open={pop === 'repeat'} onClose={close} card={card} onSave={(recurrence) => update.mutate({ recurrence })} />
             </div>
             <button className={btn} onClick={() => setPop('dates')}>
               <Clock className="size-4" /> Datas
@@ -184,6 +189,9 @@ function CardBody({ card, board, onClose }: { card: Card; board: BoardDetail; on
             </button>
             <button className={btn} onClick={() => setPop('labels')}>
               <Tag className="size-4" /> Etiquetas
+            </button>
+            <button className={btn} onClick={() => setPop('repeat')}>
+              <Repeat className="size-4" /> Repetir
             </button>
           </div>
 
@@ -217,6 +225,13 @@ function CardBody({ card, board, onClose }: { card: Card; board: BoardDetail; on
                   {card.startDate && card.dueDate && ' – '}
                   {card.dueDate && formatDue(card.dueDate, true)}
                   {card.completedAt ? ' · concluído' : due === 'overdue' ? ' · atrasado' : due === 'today' ? ' · hoje' : ''}
+                </button>
+              </Meta>
+            )}
+            {card.recurrence && (
+              <Meta label="Repete">
+                <button onClick={() => setPop('repeat')} className="flex h-8 items-center gap-1.5 rounded-md bg-accent-500/15 px-3 text-sm text-accent-500">
+                  <Repeat className="size-4" /> {describeRecurrence(card.recurrence)}
                 </button>
               </Meta>
             )}
@@ -618,6 +633,115 @@ function DatesPopover({ open, onClose, card, onSave }: { open: boolean; onClose:
   );
 }
 
+const FREQS: { id: RecurrenceFreq; label: string }[] = [
+  { id: 'daily', label: 'Diariamente' },
+  { id: 'weekdays', label: 'Dias úteis (seg–sex)' },
+  { id: 'weekly', label: 'Semanalmente' },
+  { id: 'monthly', label: 'Mensalmente' },
+  { id: 'interval', label: 'A cada N dias' },
+];
+const WEEK = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+const WEEK_FULL = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+
+function RepeatPopover({ open, onClose, card, onSave }: { open: boolean; onClose: () => void; card: Card; onSave: (r: Recurrence | null) => void }) {
+  const base = card.dueDate ? new Date(card.dueDate) : new Date();
+  const [rule, setRule] = useState<Recurrence>({ freq: 'weekly', weekdays: [base.getDay()] });
+  useEffect(() => {
+    if (open) setRule(card.recurrence ?? { freq: 'weekly', weekdays: [base.getDay()] });
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (patch: Partial<Recurrence>) => setRule((r) => ({ ...r, ...patch }));
+  const valid = rule.freq !== 'weekly' || (rule.weekdays?.length ?? 0) > 0;
+  const preview = valid ? nextDue(rule, card.dueDate ? new Date(card.dueDate) : null) : null;
+  const unit = rule.freq === 'monthly' ? 'mês(es)' : rule.freq === 'weekly' ? 'semana(s)' : 'dia(s)';
+
+  return (
+    <Popover open={open} onClose={onClose} title="Repetir card" width="w-80">
+      <div className="space-y-3">
+        <div className="grid grid-cols-1 gap-1">
+          {FREQS.map((f) => (
+            <label key={f.id} className={`flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 ${rule.freq === f.id ? 'bg-accent-500/10' : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'}`}>
+              <input type="radio" name="freq" className="accent-accent-500" checked={rule.freq === f.id} onChange={() => set({ freq: f.id, interval: f.id === 'interval' ? 2 : 1 })} />
+              {f.label}
+            </label>
+          ))}
+        </div>
+        {rule.freq === 'weekly' && (
+          <div className="flex justify-between gap-1">
+            {WEEK.map((d, i) => {
+              const on = rule.weekdays?.includes(i);
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  title={WEEK_FULL[i]}
+                  onClick={() => set({ weekdays: on ? rule.weekdays!.filter((x) => x !== i) : [...(rule.weekdays ?? []), i] })}
+                  className={`size-8 rounded-full text-xs font-semibold ${on ? 'bg-accent-500 text-white' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'}`}
+                >
+                  {d}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {rule.freq !== 'weekdays' && (
+          <label className="flex items-center gap-2">
+            A cada
+            <input
+              type="number"
+              min={1}
+              max={365}
+              className={`${inputClass.replace('w-full ', '')} w-16`}
+              value={rule.interval ?? 1}
+              onChange={(e) => set({ interval: Math.max(1, Number(e.target.value) || 1) })}
+            />
+            {unit}
+          </label>
+        )}
+        <label className="block space-y-1">
+          <span className="text-xs font-semibold text-zinc-500">Termina em (opcional)</span>
+          <input type="date" className={inputClass} value={rule.until?.slice(0, 10) ?? ''} onChange={(e) => set({ until: e.target.value || null })} />
+        </label>
+        <div className="rounded-md bg-zinc-100 p-2 text-xs dark:bg-zinc-800">
+          {!valid ? (
+            <span className="text-red-500">Escolha ao menos um dia da semana.</span>
+          ) : (
+            <>
+              <strong>{describeRecurrence(rule)}</strong>
+              <br />
+              Ao concluir, o próximo card será criado para{' '}
+              {preview ? preview.toLocaleString('pt-BR', { weekday: 'long', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '— (passou da data final)'}.
+              {!card.dueDate && ' Dica: defina um prazo para fixar o horário.'}
+            </>
+          )}
+        </div>
+        <Button
+          variant="primary"
+          className="w-full"
+          disabled={!valid}
+          onClick={() => {
+            onSave({ ...rule, weekdays: rule.freq === 'weekly' ? rule.weekdays : undefined });
+            onClose();
+          }}
+        >
+          Salvar
+        </Button>
+        {card.recurrence && (
+          <Button
+            variant="ghost"
+            className="w-full"
+            onClick={() => {
+              onSave(null);
+              onClose();
+            }}
+          >
+            Parar de repetir
+          </Button>
+        )}
+      </div>
+    </Popover>
+  );
+}
+
 function PriorityPopover({ open, onClose, value, onChange }: { open: boolean; onClose: () => void; value: Priority; onChange: (p: Priority) => void }) {
   return (
     <Popover open={open} onClose={onClose} title="Prioridade" width="w-56">
@@ -829,6 +953,7 @@ const FIELD_TEXT: Record<string, string> = {
   checklist: 'o checklist',
   labelIds: 'as etiquetas',
   archived: 'o arquivamento',
+  recurrence: 'a repetição',
 };
 
 /** Texto da atividade; para edições, diz o que mudou. */
@@ -885,7 +1010,7 @@ function CommentsPanel({ card }: { card: Card }) {
   ].sort((x, y) => y.at.localeCompare(x.at));
 
   return (
-    <aside className="space-y-4 border-t border-zinc-200 bg-zinc-50 p-4 sm:p-5 md:border-t-0 md:border-l dark:border-zinc-800 dark:bg-zinc-950/40">
+    <aside className="space-y-4 rounded-b-xl border-t border-zinc-200 bg-zinc-50 p-4 sm:p-5 md:rounded-bl-none md:border-t-0 md:border-l dark:border-zinc-800 dark:bg-zinc-950/40">
       <div className="flex items-center gap-2">
         <MessageSquare className="size-5 text-zinc-500" />
         <h3 className="flex-1 font-semibold">Comentários e atividade</h3>

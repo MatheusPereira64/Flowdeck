@@ -80,7 +80,7 @@ export type McpInfo = {
 };
 
 export type CardPatch = Partial<
-  Pick<Card, 'title' | 'description' | 'priority' | 'color' | 'startDate' | 'dueDate' | 'checklist' | 'labelIds' | 'archived'>
+  Pick<Card, 'title' | 'description' | 'priority' | 'color' | 'startDate' | 'dueDate' | 'checklist' | 'labelIds' | 'archived' | 'recurrence'>
 >;
 
 export const api = {

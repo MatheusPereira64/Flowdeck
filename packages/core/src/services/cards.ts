@@ -14,6 +14,8 @@ import {
   type UpdateCardInput,
 } from '../validation.js';
 import { logActivity, type Actor } from './activity.js';
+import { nextDue } from '../recurrence.js';
+import { randomUUID } from 'node:crypto';
 import { getColumnOrThrow } from './columns.js';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -81,6 +83,8 @@ export async function createCard(db: Db, columnId: string, input: CreateCardInpu
         startDate: data.startDate ?? null,
         dueDate: data.dueDate ?? null,
         checklist: data.checklist ?? [],
+        recurrence: data.recurrence ?? null,
+        seriesId: data.recurrence ? randomUUID() : null,
         completedAt: col.isDone ? new Date() : null,
         position,
       })
@@ -100,6 +104,12 @@ export async function createCard(db: Db, columnId: string, input: CreateCardInpu
 export async function updateCard(db: Db, id: string, input: UpdateCardInput, actor: Actor = 'user') {
   const { labelIds, ...data } = updateCardSchema.parse(input);
   return db.transaction(async (tx) => {
+    if (data.recurrence) {
+      const [cur] = await tx.select({ seriesId: cards.seriesId }).from(cards).where(eq(cards.id, id));
+      if (cur && !cur.seriesId) (data as Record<string, unknown>).seriesId = randomUUID();
+      // Nova regra: permite gerar a próxima ocorrência de novo
+      (data as Record<string, unknown>).recurrenceSpawned = false;
+    }
     const [card] = Object.keys(data).length
       ? await tx.update(cards).set(data).where(eq(cards.id, id)).returning()
       : await tx.select().from(cards).where(eq(cards.id, id));
@@ -132,6 +142,10 @@ export async function moveCard(db: Db, id: string, input: MoveCardInput, actor: 
       .set({ columnId, boardId: target.boardId, position, completedAt })
       .where(eq(cards.id, id))
       .returning();
+    // Concluiu um card recorrente: cria a próxima ocorrência (uma única vez)
+    if (target.isDone && !card.completedAt && card.recurrence && !card.recurrenceSpawned) {
+      await spawnNextOccurrence(tx, { ...card, recurrenceSpawned: false }, card.columnId === columnId ? null : card.columnId, actor);
+    }
     if (card.columnId !== columnId) {
       const payload = { title: card.title, from: card.columnId, to: columnId, toName: target.name };
       await logActivity(tx, { boardId: card.boardId, cardId: id, actor, action: crossBoard ? 'card.moved_out' : 'card.moved', payload });
@@ -139,6 +153,50 @@ export async function moveCard(db: Db, id: string, input: MoveCardInput, actor: 
     }
     return { ...updated!, labelIds: await labelIdsOf(tx, id) };
   });
+}
+
+/**
+ * Cria a próxima ocorrência de um card recorrente na coluna onde ele estava antes de ser concluído
+ * (ou na primeira coluna não concluída do quadro), com checklist zerado e as mesmas etiquetas.
+ */
+async function spawnNextOccurrence(tx: Tx, card: typeof cards.$inferSelect, previousColumnId: string | null, actor: Actor) {
+  const rule = card.recurrence!;
+  const due = nextDue(rule, card.dueDate);
+  await tx.update(cards).set({ recurrenceSpawned: true }).where(eq(cards.id, card.id));
+  if (!due) return null; // passou da data final
+  const shift = card.dueDate ? due.getTime() - card.dueDate.getTime() : 0;
+  let columnId = previousColumnId;
+  if (!columnId) {
+    const [open] = await tx
+      .select({ id: columns.id })
+      .from(columns)
+      .where(and(eq(columns.boardId, card.boardId), eq(columns.isDone, false)))
+      .orderBy(asc(columns.position))
+      .limit(1);
+    columnId = open?.id ?? card.columnId;
+  }
+  const position = await resolveCardPosition(tx, columnId, 0);
+  const [next] = await tx
+    .insert(cards)
+    .values({
+      boardId: card.boardId,
+      columnId,
+      title: card.title,
+      description: card.description,
+      priority: card.priority,
+      color: card.color,
+      startDate: card.startDate ? new Date(card.startDate.getTime() + shift) : null,
+      dueDate: due,
+      checklist: card.checklist.map((i) => ({ ...i, done: false })),
+      recurrence: rule,
+      seriesId: card.seriesId ?? card.id,
+      position,
+    })
+    .returning();
+  const labelRows = await tx.select({ labelId: cardLabels.labelId }).from(cardLabels).where(eq(cardLabels.cardId, card.id));
+  if (labelRows.length) await tx.insert(cardLabels).values(labelRows.map((l) => ({ cardId: next!.id, labelId: l.labelId })));
+  await logActivity(tx, { boardId: card.boardId, cardId: next!.id, actor, action: 'card.recurred', payload: { title: card.title, due: due.toISOString() } });
+  return next!;
 }
 
 /** Duplica um card (opcionalmente em outra coluna/quadro). Etiquetas só são copiadas no mesmo quadro. */
@@ -159,6 +217,7 @@ export async function duplicateCard(db: Db, id: string, input: { columnId?: stri
       dueDate: src.dueDate?.toISOString() ?? null,
       checklist: input.keepChecklist === false ? [] : src.checklist.map((i) => ({ ...i })),
       labelIds: sameBoard ? src.labelIds : [],
+      recurrence: src.recurrence,
     },
     actor,
   );

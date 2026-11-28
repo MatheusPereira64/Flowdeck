@@ -62,7 +62,17 @@ export const checklistItemSchema = z.object({
   done: z.boolean(),
 });
 
+export const recurrenceSchema = z
+  .object({
+    freq: z.enum(['daily', 'weekdays', 'weekly', 'monthly', 'interval']),
+    interval: z.number().int().min(1).max(365).optional(),
+    weekdays: z.array(z.number().int().min(0).max(6)).max(7).optional(),
+    until: z.union([z.iso.date(), z.iso.datetime({ offset: true })]).nullable().optional(),
+  })
+  .refine((r) => r.freq !== 'weekly' || (r.weekdays?.length ?? 0) > 0, 'escolha ao menos um dia da semana');
+
 export const createCardSchema = z.object({
+  recurrence: recurrenceSchema.nullable().optional(),
   title: z.string().trim().min(1).max(300),
   description: z.string().max(20000).optional(),
   priority: prioritySchema.optional(),
@@ -74,6 +84,7 @@ export const createCardSchema = z.object({
   index: z.number().int().min(0).optional(),
 });
 export const updateCardSchema = z.object({
+  recurrence: recurrenceSchema.nullable().optional(),
   title: z.string().trim().min(1).max(300).optional(),
   description: z.string().max(20000).optional(),
   priority: prioritySchema.optional(),

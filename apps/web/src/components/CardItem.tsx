@@ -1,7 +1,7 @@
 import type { Card, Label } from '@kanban/core/types';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { CheckCircle2, CheckSquare, Clock, TextIcon } from 'lucide-react';
+import { CheckCircle2, CheckSquare, Clock, Repeat, TextIcon } from 'lucide-react';
 import { DUE_CLASS, dueState, formatDue, PRIORITY_META } from '../lib/format';
 
 export function CardView({ card, labels, dragging }: { card: Card; labels: Map<string, Label>; dragging?: boolean }) {
@@ -47,6 +47,7 @@ export function CardView({ card, labels, dragging }: { card: Card; labels: Map<s
             <CheckSquare className="size-3" /> {done}/{card.checklist.length}
           </span>
         )}
+        {card.recurrence && <Repeat className="size-3 text-accent-500" aria-label="Card recorrente" />}
         {card.description && <TextIcon className="size-3 text-zinc-400" />}
       </div>
       </div>

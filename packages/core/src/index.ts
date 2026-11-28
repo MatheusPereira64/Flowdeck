@@ -3,6 +3,7 @@ export { loadEnv, requireEnv } from './env.js';
 export { NotFoundError, DomainError } from './errors.js';
 export * as schema from './schema.js';
 export * from './validation.js';
+export * from './recurrence.js';
 export * from './services/activity.js';
 export * from './services/boards.js';
 export * from './services/columns.js';

@@ -9,6 +9,7 @@ type Jsonify<T> = { [K in keyof T]: T[K] extends Date ? string : T[K] extends Da
 
 export type Priority = 'none' | 'low' | 'medium' | 'high' | 'urgent';
 export type { ChecklistItem, PlanEdge, PlanNode, PlanNodeStatus } from './schema.js';
+export type { Recurrence, RecurrenceFreq } from './recurrence.js';
 
 export type Board = Jsonify<InferSelectModel<typeof s.boards>>;
 export type Column = Jsonify<InferSelectModel<typeof s.columns>>;

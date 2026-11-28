@@ -1,4 +1,5 @@
 import { relations, sql } from 'drizzle-orm';
+import type { Recurrence } from './recurrence.js';
 import {
   boolean,
   doublePrecision,
@@ -74,6 +75,12 @@ export const cards = pgTable(
     dueDate: timestamp('due_date', { withTimezone: true }),
     completedAt: timestamp('completed_at', { withTimezone: true }),
     checklist: jsonb('checklist').$type<ChecklistItem[]>().notNull().default(sql`'[]'::jsonb`),
+    /** Regra de repetição; ao concluir, gera a próxima ocorrência */
+    recurrence: jsonb('recurrence').$type<Recurrence>(),
+    /** Agrupa as ocorrências de um card recorrente */
+    seriesId: uuid('series_id'),
+    /** true quando a próxima ocorrência já foi criada (evita duplicar ao reabrir/concluir) */
+    recurrenceSpawned: boolean('recurrence_spawned').notNull().default(false),
     position: doublePrecision('position').notNull(),
     archived: boolean('archived').notNull().default(false),
     ...timestamps,

@@ -45,7 +45,7 @@ Fale ou escreva o que está pensando e o agente cria cards, organiza prazos, mon
 | | |
 | --- | --- |
 | 🗂️ **Quadros** | Kanban com arrastar e soltar (colunas e cards), **Lista** com edição inline e **Calendário** para reagendar arrastando. Fundo por quadro, capas, etiquetas, prioridades, prazos, checklist e limite WIP. |
-| 🃏 **Card completo** | Status, concluir, etiquetas, datas, descrição em Markdown, checklist com progresso, comentários e histórico. Mover/copiar entre quadros, templates e link compartilhável. |
+| 🃏 **Card completo** | Status, concluir, etiquetas, datas, **repetição** (diária, dias úteis, semanal, mensal), descrição em Markdown, checklist, comentários e histórico. Mover/copiar entre quadros, templates e link compartilhável. |
 | 🤖 **Agentes de IA** | Chat com **voz** (pt-BR). Perfis de agente com personalidade, modelo e **permissões por ferramenta**. Conexões Anthropic, Ollama (local) ou OpenAI configuradas pela interface. |
 | 📄 **Documentos** | Projetos, esboços e notas em Markdown com pré-visualização, tags, fixar e vínculo com quadros. |
 | 🌳 **Árvores de planos** | Objetivos → etapas com status, notas, layout automático e vínculo com cards. |
