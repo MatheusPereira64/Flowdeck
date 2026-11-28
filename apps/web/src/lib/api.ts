@@ -53,7 +53,7 @@ export const api = {
   boards: {
     list: () => get<Board[]>('/boards'),
     get: (id: string) => get<BoardDetail>(`/boards/${id}`),
-    create: (b: { name: string; description?: string; color?: string }) => post<Board>('/boards', b),
+    create: (b: { name: string; description?: string; color?: string; columns?: string[] }) => post<Board>('/boards', b),
     update: (id: string, b: Partial<Pick<Board, 'name' | 'description' | 'color' | 'archived'>>) =>
       patch<Board>(`/boards/${id}`, b),
     remove: (id: string) => del(`/boards/${id}`),

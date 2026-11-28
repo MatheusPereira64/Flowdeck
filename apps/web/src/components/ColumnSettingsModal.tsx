@@ -58,7 +58,7 @@ export function ColumnSettingsModal({ column, boardId, onClose }: { column: Colu
           <input type="number" min={1} className={inputClass} value={wip} onChange={(e) => setWip(e.target.value)} />
         </label>
         <label className="flex items-center gap-2">
-          <input type="checkbox" className="size-4 accent-indigo-500" checked={isDone} onChange={(e) => setIsDone(e.target.checked)} />
+          <input type="checkbox" className="size-4 accent-accent-500" checked={isDone} onChange={(e) => setIsDone(e.target.checked)} />
           Coluna de concluídos (marca a data de conclusão dos cards)
         </label>
         {(save.error || remove.error) && <p className="text-red-500">{(save.error ?? remove.error)!.message}</p>}

@@ -59,7 +59,7 @@ export function ItemList<T extends Item>({
           <ul className="mx-auto max-w-3xl divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
             {items?.map((item) => (
               <li key={item.id} className="group flex items-center gap-3 px-4 py-3 text-sm">
-                <Link to={hrefFor(item)} className="flex-1 truncate font-medium hover:text-indigo-500">
+                <Link to={hrefFor(item)} className="flex-1 truncate font-medium hover:text-accent-500">
                   {item.name}
                 </Link>
                 {meta?.(item)}

@@ -6,7 +6,7 @@ import { useRef, useState, type ComponentProps } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { ErrorBox } from '../components/ui';
 import { api } from '../lib/api';
-import type { Theme } from '../lib/theme';
+import type { Theme } from '../lib/appearance';
 import { useDebouncedCallback } from '../lib/useDebouncedCallback';
 
 type OnChange = NonNullable<ComponentProps<typeof Excalidraw>['onChange']>;

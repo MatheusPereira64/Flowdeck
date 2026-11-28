@@ -1,9 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, ColorPicker, EmptyState, ErrorBox, inputClass, Modal, PageHeader } from '../components/ui';
 import { api } from '../lib/api';
+
+const TEMPLATES = [
+  { name: 'Projeto', columns: ['Backlog', 'A fazer', 'Em andamento', 'Em revisão', 'Concluído'] },
+  { name: 'Simples', columns: ['A fazer', 'Fazendo', 'Concluído'] },
+  { name: 'Rotina', columns: ['Hoje', 'Esta semana', 'Depois', 'Feito'] },
+  { name: 'Estudos', columns: ['Quero aprender', 'Estudando', 'Praticando', 'Dominado'] },
+];
 
 export function BoardsPage() {
   const qc = useQueryClient();
@@ -13,9 +20,11 @@ export function BoardsPage() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [color, setColor] = useState<string | null>('#6366f1');
+  const [columns, setColumns] = useState<string[]>(TEMPLATES[0]!.columns);
+  const [newCol, setNewCol] = useState('');
 
   const create = useMutation({
-    mutationFn: () => api.boards.create({ name, description, color: color ?? undefined }),
+    mutationFn: () => api.boards.create({ name, description, color: color ?? undefined, columns }),
     onSuccess: (b) => {
       qc.invalidateQueries({ queryKey: ['boards'] });
       setOpen(false);
@@ -80,12 +89,54 @@ export function BoardsPage() {
             <span className="font-medium">Cor</span>
             <ColorPicker value={color} onChange={setColor} />
           </div>
+          <div className="space-y-2 text-sm">
+            <span className="font-medium">Colunas (status)</span>
+            <div className="flex flex-wrap gap-1.5">
+              {TEMPLATES.map((t) => (
+                <button
+                  key={t.name}
+                  type="button"
+                  onClick={() => setColumns(t.columns)}
+                  className={`rounded-full border px-2.5 py-0.5 text-xs ${
+                    columns.join() === t.columns.join() ? 'border-accent-500 bg-accent-500/10 text-accent-500' : 'border-zinc-300 dark:border-zinc-700'
+                  }`}
+                >
+                  {t.name}
+                </button>
+              ))}
+            </div>
+            <ol className="flex flex-wrap items-center gap-1">
+              {columns.map((c, i) => (
+                <li key={`${c}-${i}`} className="flex items-center gap-1 rounded-md bg-zinc-100 py-0.5 pr-1 pl-2 text-xs dark:bg-zinc-800">
+                  {c}
+                  {i === columns.length - 1 && <span className="text-emerald-500" title="Coluna de concluídos">✓</span>}
+                  <button type="button" onClick={() => setColumns(columns.filter((_, j) => j !== i))} aria-label={`Remover ${c}`}>
+                    <X className="size-3 text-zinc-400" />
+                  </button>
+                </li>
+              ))}
+              <input
+                className="w-32 rounded-md border border-dashed border-zinc-300 bg-transparent px-2 py-0.5 text-xs outline-none dark:border-zinc-700"
+                placeholder="+ coluna, Enter"
+                value={newCol}
+                onChange={(e) => setNewCol(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (newCol.trim()) setColumns([...columns, newCol.trim()]);
+                    setNewCol('');
+                  }
+                }}
+              />
+            </ol>
+            <p className="text-xs text-zinc-500">A última coluna é a de concluídos. Você pode renomear clicando no nome da coluna no quadro.</p>
+          </div>
           {create.error && <p className="text-sm text-red-500">{create.error.message}</p>}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
               Cancelar
             </Button>
-            <Button type="submit" variant="primary" disabled={!name.trim() || create.isPending}>
+            <Button type="submit" variant="primary" disabled={!name.trim() || columns.length === 0 || create.isPending}>
               Criar quadro
             </Button>
           </div>

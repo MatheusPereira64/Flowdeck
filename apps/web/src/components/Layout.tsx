@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { CalendarClock, GitBranch, KanbanSquare, Moon, PenTool, Sun } from 'lucide-react';
+import { CalendarClock, GitBranch, KanbanSquare, Moon, Palette, PenTool, Sun } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { api } from '../lib/api';
-import { useTheme } from '../lib/theme';
+import { useAppearance } from '../lib/appearance';
+import { Logo } from './Logo';
 
 const nav = [
   { to: '/boards', label: 'Quadros', icon: KanbanSquare },
@@ -19,7 +20,8 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
   }`;
 
 export function Layout() {
-  const { theme, toggle } = useTheme();
+  const { theme, set } = useAppearance();
+  const toggle = () => set({ mode: theme === 'dark' ? 'light' : 'dark' });
   const boards = useQuery({ queryKey: ['boards'], queryFn: api.boards.list });
   const health = useQuery({
     queryKey: ['health'],
@@ -32,8 +34,7 @@ export function Layout() {
     <div className="flex h-full">
       <aside className="flex w-60 shrink-0 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900/40">
         <div className="flex items-center gap-2 px-4 py-4">
-          <div className="grid size-7 place-items-center rounded-md bg-indigo-500 text-sm font-bold text-white">F</div>
-          <span className="font-semibold tracking-tight">Flowdeck</span>
+          <Logo />
         </div>
         <nav className="flex flex-col gap-0.5 px-2">
           {nav.map(({ to, label, icon: Icon }) => (
@@ -51,6 +52,11 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
+        <div className="px-2 pb-2">
+          <NavLink to="/settings" className={linkClass}>
+            <Palette className="size-4" /> Aparência
+          </NavLink>
+        </div>
         <div className="flex items-center justify-between border-t border-zinc-200 px-4 py-3 text-xs text-zinc-500 dark:border-zinc-800">
           <span className="flex items-center gap-1.5">
             <span className={`size-2 rounded-full ${health.data ? 'bg-emerald-500' : 'bg-red-500'}`} />

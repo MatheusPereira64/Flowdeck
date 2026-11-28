@@ -116,7 +116,7 @@ server.registerTool(
 server.registerTool(
   'create_board',
   {
-    description: 'Cria um quadro. Sem `columns`, cria A fazer / Fazendo / Concluído.',
+    description: 'Cria um quadro. Sem `columns`, cria Backlog / A fazer / Em andamento / Concluído. A última coluna vira a de concluídos.',
     inputSchema: {
       name: z.string(),
       description: z.string().optional(),

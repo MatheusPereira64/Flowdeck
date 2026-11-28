@@ -10,7 +10,7 @@ export function CardView({ card, labels, dragging }: { card: Card; labels: Map<s
   return (
     <div
       className={`relative overflow-hidden rounded-lg border border-zinc-200 bg-white p-2.5 text-sm shadow-sm dark:border-zinc-800 dark:bg-zinc-900 ${
-        dragging ? 'rotate-2 shadow-xl ring-2 ring-indigo-500/50' : 'hover:border-zinc-300 dark:hover:border-zinc-700'
+        dragging ? 'rotate-2 shadow-xl ring-2 ring-accent-500/50' : 'hover:border-zinc-300 dark:hover:border-zinc-700'
       }`}
     >
       {card.color && <div className="absolute inset-y-0 left-0 w-1" style={{ background: card.color }} />}

@@ -11,15 +11,24 @@ type Props = {
   onAddCard: (title: string) => void;
   onOpenCard: (card: Card) => void;
   onEditColumn: () => void;
+  onRename: (name: string) => void;
 };
 
-export function ColumnView({ column, labels, onAddCard, onOpenCard, onEditColumn }: Props) {
+export function ColumnView({ column, labels, onAddCard, onOpenCard, onEditColumn, onRename }: Props) {
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: `col:${column.id}`,
     data: { type: 'column' },
   });
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState('');
+  const [editingName, setEditingName] = useState(false);
+  const [name, setName] = useState(column.name);
+  const commitName = () => {
+    const n = name.trim();
+    setEditingName(false);
+    if (n && n !== column.name) onRename(n);
+    else setName(column.name);
+  };
   const overLimit = column.wipLimit !== null && column.cards.length > column.wipLimit;
 
   const submit = () => {
@@ -39,7 +48,34 @@ export function ColumnView({ column, labels, onAddCard, onOpenCard, onEditColumn
           <GripVertical className="size-4" />
         </button>
         <span className="size-2.5 rounded-full" style={{ background: column.color }} />
-        <span className="flex-1 truncate text-sm font-semibold">{column.name}</span>
+        {editingName ? (
+          <input
+            autoFocus
+            value={name}
+            maxLength={80}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={commitName}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') commitName();
+              if (e.key === 'Escape') {
+                setName(column.name);
+                setEditingName(false);
+              }
+            }}
+            className="min-w-0 flex-1 rounded border border-accent-500 bg-white px-1 text-sm font-semibold outline-none dark:bg-zinc-900"
+          />
+        ) : (
+          <button
+            className="min-w-0 flex-1 truncate text-left text-sm font-semibold"
+            title="Clique para renomear"
+            onClick={() => {
+              setName(column.name);
+              setEditingName(true);
+            }}
+          >
+            {column.name}
+          </button>
+        )}
         {column.isDone && <CheckCircle2 className="size-3.5 text-emerald-500" aria-label="Coluna de concluídos" />}
         <span className={`rounded px-1.5 text-xs ${overLimit ? 'bg-red-500/15 text-red-500' : 'text-zinc-500'}`}>
           {column.cards.length}
@@ -78,7 +114,7 @@ export function ColumnView({ column, labels, onAddCard, onOpenCard, onEditColumn
                 submit();
                 setAdding(false);
               }}
-              className="w-full resize-none rounded-lg border border-indigo-500 bg-white p-2 text-sm outline-none dark:bg-zinc-900"
+              className="w-full resize-none rounded-lg border border-accent-500 bg-white p-2 text-sm outline-none dark:bg-zinc-900"
             />
           </div>
         ) : (

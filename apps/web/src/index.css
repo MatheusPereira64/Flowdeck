@@ -3,7 +3,20 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Inter', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+  /* Cor de destaque configurável (página Aparência) */
+  --color-accent-400: color-mix(in oklab, var(--accent) 78%, white);
+  --color-accent-500: var(--accent);
+  --color-accent-600: color-mix(in oklab, var(--accent) 82%, black);
+}
+
+:root {
+  --accent: #6366f1;
+  font-size: 16px;
+}
+/* Densidade: escala tudo que usa rem */
+:root[data-density='compact'] {
+  font-size: 14px;
 }
 
 html,
@@ -18,4 +31,14 @@ body {
 
 .scrollbar-thin {
   scrollbar-width: thin;
+}
+
+/* Fundo da área do quadro (usa a cor do quadro) */
+:root[data-board-bg='tint'] .board-bg {
+  background: color-mix(in oklab, var(--board-color) 7%, transparent);
+}
+:root[data-board-bg='gradient'] .board-bg {
+  background:
+    radial-gradient(ellipse at top left, color-mix(in oklab, var(--board-color) 22%, transparent), transparent 60%),
+    radial-gradient(ellipse at bottom right, color-mix(in oklab, var(--board-color) 12%, transparent), transparent 55%);
 }

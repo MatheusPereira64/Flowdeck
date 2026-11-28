@@ -6,6 +6,7 @@ import { BoardPage } from './pages/BoardPage';
 import { BoardsPage } from './pages/BoardsPage';
 import { DrawingsPage } from './pages/DrawingsPage';
 import { PlanTreesPage } from './pages/PlanTreesPage';
+import { SettingsPage } from './pages/SettingsPage';
 
 // Editores pesados (Excalidraw / React Flow) carregados sob demanda
 const DrawingEditorPage = lazy(() => import('./pages/DrawingEditorPage').then((m) => ({ default: m.DrawingEditorPage })));
@@ -24,6 +25,7 @@ export function App() {
         <Route path="/drawings/:id" element={<Suspense fallback={loading}><DrawingEditorPage /></Suspense>} />
         <Route path="/plans" element={<PlanTreesPage />} />
         <Route path="/plans/:id" element={<Suspense fallback={loading}><PlanTreeEditorPage /></Suspense>} />
+        <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/boards" replace />} />
       </Route>
     </Routes>

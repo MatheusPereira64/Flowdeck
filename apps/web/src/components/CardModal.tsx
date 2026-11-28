@@ -102,7 +102,7 @@ export function CardModal({ card, board, onClose }: Props) {
                   type="checkbox"
                   checked={item.done}
                   onChange={(e) => setChecklist((l) => l.map((i) => (i.id === item.id ? { ...i, done: e.target.checked } : i)))}
-                  className="size-4 accent-indigo-500"
+                  className="size-4 accent-accent-500"
                 />
                 <input
                   className={`flex-1 bg-transparent outline-none ${item.done ? 'text-zinc-400 line-through' : ''}`}

@@ -4,7 +4,7 @@ import { SWATCHES } from '../lib/format';
 
 type Variant = 'primary' | 'ghost' | 'danger' | 'outline';
 const variants: Record<Variant, string> = {
-  primary: 'bg-indigo-500 text-white hover:bg-indigo-600',
+  primary: 'bg-accent-500 text-white hover:bg-accent-600',
   ghost: 'hover:bg-zinc-100 dark:hover:bg-zinc-800',
   outline: 'border border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800',
   danger: 'text-red-500 hover:bg-red-500/10',
@@ -24,7 +24,7 @@ export function Button({
 }
 
 export const inputClass =
-  'w-full rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-zinc-700 dark:bg-zinc-900';
+  'w-full rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-accent-500 focus:ring-2 focus:ring-accent-500/20 dark:border-zinc-700 dark:bg-zinc-900';
 
 export function Modal({ open, onClose, title, children, wide }: {
   open: boolean;
@@ -71,7 +71,7 @@ export function ColorPicker({ value, onChange, allowNone }: {
         <button
           type="button"
           onClick={() => onChange(null)}
-          className={`size-6 rounded-md border border-dashed border-zinc-400 ${value === null ? 'ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-zinc-900' : ''}`}
+          className={`size-6 rounded-md border border-dashed border-zinc-400 ${value === null ? 'ring-2 ring-accent-500 ring-offset-1 dark:ring-offset-zinc-900' : ''}`}
           title="Sem cor"
         />
       )}
@@ -80,7 +80,7 @@ export function ColorPicker({ value, onChange, allowNone }: {
           key={c}
           type="button"
           onClick={() => onChange(c)}
-          className={`size-6 rounded-md ${value === c ? 'ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-zinc-900' : ''}`}
+          className={`size-6 rounded-md ${value === c ? 'ring-2 ring-accent-500 ring-offset-1 dark:ring-offset-zinc-900' : ''}`}
           style={{ background: c }}
           title={c}
         />

@@ -5,7 +5,7 @@ import { boards, cardLabels, cards, columns, labels } from '../schema.js';
 import { createBoardSchema, updateBoardSchema, type CreateBoardInput, type UpdateBoardInput } from '../validation.js';
 import { logActivity, type Actor } from './activity.js';
 
-const DEFAULT_COLUMNS = ['A fazer', 'Fazendo', 'Concluído'];
+const DEFAULT_COLUMNS = ['Backlog', 'A fazer', 'Em andamento', 'Concluído'];
 
 export async function listBoards(db: Db, opts: { includeArchived?: boolean } = {}) {
   return db
@@ -36,7 +36,8 @@ export async function createBoard(db: Db, input: CreateBoardInput, actor: Actor 
           boardId: board!.id,
           name,
           position: (i + 1) * 1024,
-          isDone: data.columns ? false : i === names.length - 1,
+          // A última coluna é a de concluídos (pode ser alterado depois)
+          isDone: i === names.length - 1,
         })),
       );
     }

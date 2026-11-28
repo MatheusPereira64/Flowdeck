@@ -25,7 +25,7 @@ import { Button, ColorPicker, ErrorBox, inputClass } from '../components/ui';
 import { api } from '../lib/api';
 import { uid } from '../lib/format';
 import { layoutTree } from '../lib/layout';
-import type { Theme } from '../lib/theme';
+import type { Theme } from '../lib/appearance';
 import { useDebouncedCallback } from '../lib/useDebouncedCallback';
 
 type PlanData = PlanNode['data'];
@@ -43,7 +43,7 @@ function PlanNodeView({ data, selected }: NodeProps<FlowNode>) {
   return (
     <div
       className={`w-[200px] rounded-lg border-2 bg-white px-3 py-2 text-sm shadow-sm dark:bg-zinc-900 ${s.ring} ${
-        selected ? 'ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-zinc-950' : ''
+        selected ? 'ring-2 ring-accent-500 ring-offset-2 dark:ring-offset-zinc-950' : ''
       }`}
       style={data.color ? { borderColor: data.color } : undefined}
     >
@@ -51,7 +51,7 @@ function PlanNodeView({ data, selected }: NodeProps<FlowNode>) {
       <div className={`font-medium leading-snug ${data.status === 'done' ? 'text-zinc-400 line-through' : ''}`}>{data.label || 'Sem título'}</div>
       <div className="mt-1 flex items-center gap-1.5 text-[11px] text-zinc-500">
         <span className={`size-2 rounded-full ${s.dot}`} /> {s.label}
-        {data.cardId && <Link2 className="ml-auto size-3 text-indigo-500" aria-label="Ligado a um card" />}
+        {data.cardId && <Link2 className="ml-auto size-3 text-accent-500" aria-label="Ligado a um card" />}
       </div>
       <Handle type="source" position={Position.Bottom} className="!bg-zinc-400" />
     </div>
@@ -237,7 +237,7 @@ function NodePanel({ node, onChange, onAddChild }: { node: FlowNode; onChange: (
         {node.data.cardId ? (
           <div className="flex items-center gap-2 rounded-md border border-zinc-200 p-2 dark:border-zinc-800">
             {linked.data ? (
-              <Link to={`/boards/${linked.data.boardId}`} className="flex-1 truncate text-indigo-500 hover:underline">
+              <Link to={`/boards/${linked.data.boardId}`} className="flex-1 truncate text-accent-500 hover:underline">
                 {linked.data.title}
               </Link>
             ) : (
