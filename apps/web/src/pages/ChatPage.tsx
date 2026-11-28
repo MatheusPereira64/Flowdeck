@@ -2,7 +2,7 @@ import type { Agent, ChatMessage, ToolCallLog } from '@kanban/core/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ArrowUp, Check, Loader2, Mic, MicOff, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { LogoMark } from '../components/Logo';
 import { api } from '../lib/api';
 import { speak, useSpeechInput } from '../lib/speech';
@@ -24,6 +24,7 @@ const TOOL_LABEL: Record<string, string> = {
   delete_card: 'Excluiu um card',
   search_cards: 'Buscou cards',
   upcoming_deadlines: 'Consultou prazos',
+  get_my_day: 'Consultou o Meu dia',
   create_label: 'Criou uma etiqueta',
   recent_activity: 'Consultou o histórico',
   list_plan_trees: 'Consultou as árvores',
@@ -42,7 +43,7 @@ const TOOL_LABEL: Record<string, string> = {
 };
 
 const SUGGESTIONS = [
-  'Quais são meus prazos desta semana?',
+  'Planeje meu dia',
   'Crie um quadro "Mudança de casa" com colunas Backlog, Em andamento e Feito',
   'Monte uma árvore de planos para eu aprender agentes de IA',
   'Desenhe um fluxograma do meu processo de deploy',
@@ -125,6 +126,15 @@ export function ChatPage() {
     setInput('');
     send.mutate(t);
   };
+
+  // ?prompt= (ex.: "Planejar meu dia") envia a mensagem automaticamente uma vez
+  const [params, setParams] = useSearchParams();
+  const autoPrompt = params.get('prompt');
+  useEffect(() => {
+    if (!autoPrompt || !agent || send.isPending) return;
+    setParams({}, { replace: true });
+    submit(autoPrompt);
+  }, [autoPrompt, agent]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const speech = useSpeechInput((text) => {
     if (prefs.autoSend) submit(text);

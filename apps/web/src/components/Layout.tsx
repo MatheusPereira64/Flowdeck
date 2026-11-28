@@ -26,7 +26,8 @@ import { LogoMark } from './Logo';
 import { OnboardingProvider } from './Onboarding';
 
 const RAIL: { to: string; label: string; icon: LucideIcon; match: string[] }[] = [
-  { to: '/boards', label: 'Início', icon: Home, match: ['/boards'] },
+  { to: '/today', label: 'Meu dia', icon: Sun, match: ['/today'] },
+  { to: '/boards', label: 'Quadros', icon: Home, match: ['/boards'] },
   { to: '/chat', label: 'Chat', icon: MessageSquare, match: ['/chat'] },
   { to: '/agents', label: 'Agentes', icon: Bot, match: ['/agents'] },
   { to: '/agenda', label: 'Agenda', icon: CalendarClock, match: ['/agenda'] },
@@ -141,7 +142,7 @@ export function Layout() {
 
         {/* Navegação inferior (celular) */}
         <nav className="fixed inset-x-0 bottom-0 z-40 flex h-14 items-stretch border-t border-zinc-200 bg-white/95 backdrop-blur md:hidden dark:border-zinc-800 dark:bg-zinc-950/95" aria-label="Principal">
-          {[RAIL[0]!, RAIL[1]!, RAIL[3]!, RAIL.find((r) => r.to === '/documents')!].map(({ to, label, icon: Icon, match }) => {
+          {[RAIL[0]!, RAIL[1]!, RAIL[2]!, RAIL.find((r) => r.to === '/documents')!].map(({ to, label, icon: Icon, match }) => {
             const active = match.some((m) => pathname.startsWith(m));
             return (
               <NavLink key={to} to={to} className={`flex flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${active ? 'text-accent-500' : 'text-zinc-500'}`}>

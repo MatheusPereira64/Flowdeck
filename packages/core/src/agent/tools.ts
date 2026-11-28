@@ -5,6 +5,7 @@ import { createBoard, getBoardDetail, listBoards, updateBoard } from '../service
 import { createCard, deleteCard, duplicateCard, getCard, moveCard, searchCards, updateCard } from '../services/cards.js';
 import { addComment, listComments } from '../services/comments.js';
 import { createColumn } from '../services/columns.js';
+import { completeCard, getMyDay } from '../services/today.js';
 import { createDocument, getDocument, listDocuments, updateDocument } from '../services/documents.js';
 import { createDrawing, getDrawing, listDrawings, updateDrawing } from '../services/drawings.js';
 import { createLabel } from '../services/labels.js';
@@ -246,14 +247,19 @@ export const agentTools: AgentTool[] = [
   }),
   tool({
     name: 'complete_card',
-    description: 'Conclui um card movendo-o para a coluna marcada como "concluído" do quadro.',
+    description: 'Conclui um card movendo-o para a coluna marcada como "concluído" do quadro. Se for recorrente, a próxima ocorrência é criada.',
     shape: { cardId: z.string() },
-    run: async ({ cardId }, { db, actor }) => {
-      const card = await getCard(db, cardId);
-      const board = await getBoardDetail(db, card.boardId);
-      const done = board.columns.find((c) => c.isDone) ?? board.columns.at(-1);
-      if (!done) throw new Error('Quadro sem colunas');
-      return moveCard(db, cardId, { columnId: done.id }, actor);
+    run: ({ cardId }, { db, actor }) => completeCard(db, cardId, actor),
+  }),
+  tool({
+    name: 'get_my_day',
+    description: 'Visão "Meu dia" de todos os quadros: atrasados, para hoje, em andamento, próximos 7 dias e concluídos hoje. Use para planejar o dia.',
+    shape: {},
+    run: async (_a, { db }) => {
+      const d = await getMyDay(db);
+      const brief = (list: typeof d.today) =>
+        list.map((c) => ({ id: c.id, title: c.title, board: c.boardName, column: c.columnName, priority: c.priority, dueDate: c.dueDate, recurring: !!c.recurrence }));
+      return { overdue: brief(d.overdue), today: brief(d.today), inProgress: brief(d.inProgress), upcoming: brief(d.upcoming), doneToday: brief(d.doneToday), stats: d.stats };
     },
   }),
   tool({
@@ -534,6 +540,7 @@ export const TOOL_META: Record<string, { label: string; group: 'Quadros' | 'Card
   delete_card: { label: 'Excluir card', group: 'Cards', destructive: true },
   search_cards: { label: 'Buscar cards', group: 'Cards' },
   upcoming_deadlines: { label: 'Consultar prazos', group: 'Cards' },
+  get_my_day: { label: 'Ver Meu dia', group: 'Cards' },
   list_plan_trees: { label: 'Listar árvores', group: 'Árvores' },
   get_plan_tree: { label: 'Ler árvore', group: 'Árvores' },
   create_plan_tree: { label: 'Criar árvore', group: 'Árvores' },

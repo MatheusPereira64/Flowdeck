@@ -1,4 +1,4 @@
-import { addComment, createCard, createCardFromTemplate, createTemplateFromCard, deleteCardTemplate, duplicateCard, listCardTemplates, deleteCard, deleteComment, getCard, listActivity, listComments, moveCard, searchCards, updateCard, updateComment, uuidParam } from '@kanban/core';
+import { addComment, completeCard, getMyDay, createCard, createCardFromTemplate, createTemplateFromCard, deleteCardTemplate, duplicateCard, listCardTemplates, deleteCard, deleteComment, getCard, listActivity, listComments, moveCard, searchCards, updateCard, updateComment, uuidParam } from '@kanban/core';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 
@@ -21,6 +21,8 @@ export const cardRoutes: FastifyPluginAsync = async (app) => {
     reply.status(201);
     return duplicateCard(db, uuidParam.parse(req.params).id, body, req.actor);
   });
+  app.get('/today', opts, async () => getMyDay(db));
+  app.post('/cards/:id/complete', opts, async (req) => completeCard(db, uuidParam.parse(req.params).id, req.actor));
   app.get('/card-templates', opts, async () => listCardTemplates(db));
   app.post('/cards/:id/template', opts, async (req, reply) => {
     reply.status(201);

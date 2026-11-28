@@ -52,6 +52,16 @@ const patch = <T,>(p: string, b: unknown) => request<T>('PATCH', p, b);
 const put = <T,>(p: string, b: unknown) => request<T>('PUT', p, b);
 const del = (p: string) => request<void>('DELETE', p);
 
+export type MyDayItem = Omit<Card, 'labelIds'> & { columnName: string; boardName: string; boardColor: string; labels: { name: string; color: string }[] };
+export type MyDay = {
+  date: string;
+  overdue: MyDayItem[];
+  today: MyDayItem[];
+  inProgress: MyDayItem[];
+  upcoming: MyDayItem[];
+  doneToday: MyDayItem[];
+  stats: { planned: number; done: number };
+};
 export type CardTemplate = { id: string; name: string; title: string; description: string; priority: Card['priority']; color: string | null; checklist: Card['checklist']; createdAt: string };
 export type ToolInfo = { name: string; description: string; label: string; group: string; destructive?: boolean };
 export type AgentInput = Partial<Pick<Agent, 'description' | 'color' | 'emoji' | 'provider' | 'model' | 'instructions' | 'tools' | 'isDefault'>> & { name: string };
@@ -107,6 +117,8 @@ export const api = {
       return get<CardSearchResult[]>(`/cards?${qs}`);
     },
     get: (id: string) => get<Card>(`/cards/${id}`),
+    today: () => get<MyDay>('/today'),
+    complete: (id: string) => post<Card>(`/cards/${id}/complete`),
     duplicate: (id: string, b: { columnId?: string; title?: string; keepChecklist?: boolean }) => post<Card>(`/cards/${id}/duplicate`, b),
     saveTemplate: (id: string, name: string) => post<CardTemplate>(`/cards/${id}/template`, { name }),
     templates: () => get<CardTemplate[]>('/card-templates'),
