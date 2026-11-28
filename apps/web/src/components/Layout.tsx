@@ -14,6 +14,7 @@ import {
   Palette,
   PenTool,
   Plus,
+  Search,
   Sun,
   type LucideIcon,
 } from 'lucide-react';
@@ -25,6 +26,7 @@ import { useAppearance } from '../lib/appearance';
 import { LogoMark } from './Logo';
 import { OnboardingProvider } from './Onboarding';
 import { RemindersProvider } from '../lib/reminders';
+import { CommandPaletteProvider, shortcutLabel, useCommandPalette } from './CommandPalette';
 
 const RAIL: { to: string; label: string; icon: LucideIcon; match: string[] }[] = [
   { to: '/today', label: 'Meu dia', icon: Sun, match: ['/today'] },
@@ -79,12 +81,14 @@ export function Layout() {
   return (
     <OnboardingProvider>
       <RemindersProvider>
+      <CommandPaletteProvider>
       <div className="flex h-full">
         {/* Trilho de ícones (tablet e desktop) */}
         <nav className="hidden w-16 shrink-0 flex-col items-center gap-1 border-r border-zinc-200 bg-zinc-100 py-3 md:flex dark:border-zinc-800 dark:bg-zinc-950" aria-label="Principal">
           <NavLink to="/boards" className="mb-3" title="Flowdeck">
             <LogoMark size={34} />
           </NavLink>
+          <RailSearch />
           {RAIL.map(({ to, label, icon: Icon, match }) => {
             const active = match.some((m) => pathname.startsWith(m));
             return (
@@ -157,6 +161,7 @@ export function Layout() {
           </button>
         </nav>
       </div>
+      </CommandPaletteProvider>
       </RemindersProvider>
     </OnboardingProvider>
   );
@@ -272,6 +277,7 @@ function SidePanel({ onCollapse, drawer }: { onCollapse: () => void; drawer?: bo
         </div>
       </div>
 
+      <PanelSearch />
       <div className="scrollbar-thin flex-1 space-y-5 overflow-y-auto px-2 pb-4">
         <PanelSection title="Quadros">
           {boards.data?.map((b) => (
@@ -342,4 +348,31 @@ function relTime(iso: string) {
   if (abs < 3600) return rtf.format(Math.round(diff / 60), 'minute');
   if (abs < 86400) return rtf.format(Math.round(diff / 3600), 'hour');
   return rtf.format(Math.round(diff / 86400), 'day');
+}
+
+function RailSearch() {
+  const palette = useCommandPalette();
+  return (
+    <button
+      onClick={palette.open}
+      title={`Buscar (${shortcutLabel})`}
+      className="mb-1 flex w-14 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[10px] font-medium text-zinc-500 hover:bg-zinc-200 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+    >
+      <Search className="size-5" /> Buscar
+    </button>
+  );
+}
+
+function PanelSearch() {
+  const palette = useCommandPalette();
+  return (
+    <button
+      onClick={palette.open}
+      className="mx-3 mb-3 flex items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-sm text-zinc-500 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700"
+    >
+      <Search className="size-4" />
+      <span className="flex-1 text-left">Buscar...</span>
+      <kbd className="rounded border border-zinc-300 px-1 text-[10px] dark:border-zinc-700">{shortcutLabel}</kbd>
+    </button>
+  );
 }

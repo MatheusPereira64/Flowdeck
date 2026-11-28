@@ -71,6 +71,17 @@ export type StreamEvent =
   | { type: 'text'; delta: string }
   | { type: 'tool_start'; id: string; name: string; args: Record<string, unknown> }
   | { type: 'tool_end'; id: string; name: string; ok: boolean; summary: string; actionId?: string };
+export type SearchHit = {
+  type: 'card' | 'document' | 'board' | 'plan' | 'drawing' | 'conversation';
+  id: string;
+  title: string;
+  subtitle: string;
+  snippet: string | null;
+  href: string;
+  color?: string;
+  emoji?: string;
+  done?: boolean;
+};
 export type CardTemplate = { id: string; name: string; title: string; description: string; priority: Card['priority']; color: string | null; checklist: Card['checklist']; createdAt: string };
 export type ToolInfo = { name: string; description: string; label: string; group: string; destructive?: boolean };
 export type AgentInput = Partial<Pick<Agent, 'description' | 'color' | 'emoji' | 'provider' | 'model' | 'instructions' | 'tools' | 'isDefault' | 'confirmMode'>> & { name: string };
@@ -163,6 +174,7 @@ export const api = {
       put<PlanTree>(`/plan-trees/${id}`, t),
     remove: (id: string) => del(`/plan-trees/${id}`),
   },
+  search: (q: string) => get<SearchHit[]>(`/search?q=${encodeURIComponent(q)}`),
   documents: {
     list: (params: { q?: string; tag?: string } = {}) => {
       const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][]);

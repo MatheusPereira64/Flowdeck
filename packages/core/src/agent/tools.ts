@@ -6,6 +6,7 @@ import { createCard, deleteCard, duplicateCard, getCard, moveCard, searchCards, 
 import { addComment, listComments } from '../services/comments.js';
 import { createColumn } from '../services/columns.js';
 import { completeCard, getMyDay } from '../services/today.js';
+import { searchEverything } from '../services/search.js';
 import { createDocument, getDocument, listDocuments, updateDocument } from '../services/documents.js';
 import { createDrawing, getDrawing, listDrawings, updateDrawing } from '../services/drawings.js';
 import { createLabel } from '../services/labels.js';
@@ -118,6 +119,12 @@ const shapeSchema = z.object({
 });
 
 export const agentTools: AgentTool[] = [
+  tool({
+    name: 'global_search',
+    description: 'Busca em tudo: cards, documentos, quadros, árvores de planos, desenhos e conversas. Use quando não souber onde algo está.',
+    shape: { q: z.string().min(2) },
+    run: async ({ q }, { db }) => (await searchEverything(db, q, 8)).map(({ type, id, title, subtitle, snippet }) => ({ type, id, title, subtitle, snippet })),
+  }),
   tool({
     name: 'list_boards',
     description: 'Lista os quadros (projetos/áreas da rotina) com id, nome e descrição.',
@@ -524,6 +531,7 @@ export function toolJsonSchema(t: AgentTool): Record<string, unknown> {
 
 /** Rótulos e grupos para a interface (menu de ferramentas dos agentes). */
 export const TOOL_META: Record<string, { label: string; group: 'Quadros' | 'Cards' | 'Árvores' | 'Desenhos' | 'Documentos'; destructive?: boolean }> = {
+  global_search: { label: 'Buscar em tudo', group: 'Quadros' },
   list_boards: { label: 'Listar quadros', group: 'Quadros' },
   get_board: { label: 'Ler quadro', group: 'Quadros' },
   create_board: { label: 'Criar quadro', group: 'Quadros' },

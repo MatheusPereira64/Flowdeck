@@ -32,11 +32,11 @@ Objetivo: o Flowdeck lembrar e repetir as coisas por você.
 | Streaming ✅ | Resposta e ações aparecendo em tempo real no chat (SSE), para Anthropic e provedores compatíveis com OpenAI. |
 | Confirmação de ações sensíveis ✅ | O agente propõe e você aprova com um clique. Por agente: só ações destrutivas (padrão), qualquer alteração ou nunca. |
 
-## Etapa 3 — Encontrar e anexar ⏳ (próxima)
+## Etapa 3 — Encontrar e anexar 🚧
 
 | Item | Descrição |
 | --- | --- |
-| Busca global (Ctrl+K) | Cards, documentos, árvores, desenhos e conversas + ações rápidas. |
+| Busca global (Ctrl+K) ✅ | Cards (inclusive checklist), documentos (inclusive tags), quadros, etapas de árvores, desenhos e conversas + ações rápidas e "perguntar ao agente". |
 | Anexos | Imagens e PDFs em cards e documentos, com leitura pelo agente. |
 
 ## Etapa 4 — Visão e automação ⏳
