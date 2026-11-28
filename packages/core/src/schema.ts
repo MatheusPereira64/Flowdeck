@@ -1,0 +1,176 @@
+import { relations, sql } from 'drizzle-orm';
+import {
+  boolean,
+  doublePrecision,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+export const priorityEnum = pgEnum('priority', ['none', 'low', 'medium', 'high', 'urgent']);
+
+const timestamps = {
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+};
+
+export type ChecklistItem = { id: string; text: string; done: boolean };
+
+export const boards = pgTable('boards', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  description: text('description').notNull().default(''),
+  color: text('color').notNull().default('#6366f1'),
+  icon: text('icon').notNull().default('layout'),
+  position: doublePrecision('position').notNull().default(0),
+  archived: boolean('archived').notNull().default(false),
+  ...timestamps,
+});
+
+export const columns = pgTable(
+  'columns',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    color: text('color').notNull().default('#64748b'),
+    position: doublePrecision('position').notNull(),
+    wipLimit: integer('wip_limit'),
+    /** Coluna que representa "concluído": cards movidos para cá recebem completedAt. */
+    isDone: boolean('is_done').notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [index('columns_board_idx').on(t.boardId, t.position)],
+);
+
+export const cards = pgTable(
+  'cards',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id, { onDelete: 'cascade' }),
+    columnId: uuid('column_id')
+      .notNull()
+      .references(() => columns.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    description: text('description').notNull().default(''),
+    priority: priorityEnum('priority').notNull().default('none'),
+    color: text('color'),
+    startDate: timestamp('start_date', { withTimezone: true }),
+    dueDate: timestamp('due_date', { withTimezone: true }),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    checklist: jsonb('checklist').$type<ChecklistItem[]>().notNull().default(sql`'[]'::jsonb`),
+    position: doublePrecision('position').notNull(),
+    archived: boolean('archived').notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [
+    index('cards_column_idx').on(t.columnId, t.position),
+    index('cards_due_idx').on(t.dueDate),
+  ],
+);
+
+export const labels = pgTable(
+  'labels',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    color: text('color').notNull().default('#22c55e'),
+  },
+  (t) => [index('labels_board_idx').on(t.boardId)],
+);
+
+export const cardLabels = pgTable(
+  'card_labels',
+  {
+    cardId: uuid('card_id')
+      .notNull()
+      .references(() => cards.id, { onDelete: 'cascade' }),
+    labelId: uuid('label_id')
+      .notNull()
+      .references(() => labels.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.cardId, t.labelId] })],
+);
+
+/** Cena do Excalidraw (elements/appState/files) salva como JSON. */
+export const drawings = pgTable('drawings', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  boardId: uuid('board_id').references(() => boards.id, { onDelete: 'set null' }),
+  scene: jsonb('scene').$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+  ...timestamps,
+});
+
+export type PlanNodeStatus = 'todo' | 'doing' | 'done' | 'blocked';
+export type PlanNode = {
+  id: string;
+  position: { x: number; y: number };
+  data: { label: string; notes?: string; status: PlanNodeStatus; cardId?: string | null; color?: string };
+  type?: string;
+};
+export type PlanEdge = { id: string; source: string; target: string; label?: string };
+
+/** Árvores de planos/caminhos (grafo do React Flow). */
+export const planTrees = pgTable('plan_trees', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  description: text('description').notNull().default(''),
+  boardId: uuid('board_id').references(() => boards.id, { onDelete: 'set null' }),
+  nodes: jsonb('nodes').$type<PlanNode[]>().notNull().default(sql`'[]'::jsonb`),
+  edges: jsonb('edges').$type<PlanEdge[]>().notNull().default(sql`'[]'::jsonb`),
+  ...timestamps,
+});
+
+/** Histórico de ações (útil para auditar o que os agentes fizeram). */
+export const activity = pgTable(
+  'activity',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    boardId: uuid('board_id').references(() => boards.id, { onDelete: 'cascade' }),
+    cardId: uuid('card_id'),
+    actor: text('actor').notNull().default('user'),
+    action: text('action').notNull(),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('activity_board_idx').on(t.boardId, t.createdAt)],
+);
+
+export const boardsRelations = relations(boards, ({ many }) => ({
+  columns: many(columns),
+  cards: many(cards),
+  labels: many(labels),
+}));
+export const columnsRelations = relations(columns, ({ one, many }) => ({
+  board: one(boards, { fields: [columns.boardId], references: [boards.id] }),
+  cards: many(cards),
+}));
+export const cardsRelations = relations(cards, ({ one, many }) => ({
+  board: one(boards, { fields: [cards.boardId], references: [boards.id] }),
+  column: one(columns, { fields: [cards.columnId], references: [columns.id] }),
+  cardLabels: many(cardLabels),
+}));
+export const labelsRelations = relations(labels, ({ one, many }) => ({
+  board: one(boards, { fields: [labels.boardId], references: [boards.id] }),
+  cardLabels: many(cardLabels),
+}));
+export const cardLabelsRelations = relations(cardLabels, ({ one }) => ({
+  card: one(cards, { fields: [cardLabels.cardId], references: [cards.id] }),
+  label: one(labels, { fields: [cardLabels.labelId], references: [labels.id] }),
+}));

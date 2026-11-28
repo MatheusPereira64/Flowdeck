@@ -1,0 +1,148 @@
+import { z } from 'zod';
+
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'cor deve estar no formato #RRGGBB');
+const dateInput = z
+  .union([z.iso.datetime({ offset: true }), z.iso.date(), z.null()])
+  // Data sem hora vira meio-dia UTC: mantém o mesmo dia do calendário em fusos de -11h a +11h (ex.: Manaus)
+  .transform((v) => (v === null ? null : new Date(/^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v}T12:00:00Z` : v)));
+
+/** Booleano vindo de query string ("true"/"false") ou JSON. `z.coerce.boolean` trataria "false" como true. */
+export const queryBool = z.preprocess(
+  (v) => (v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
+  z.boolean(),
+);
+
+export const priorities = ['none', 'low', 'medium', 'high', 'urgent'] as const;
+export const prioritySchema = z.enum(priorities);
+
+export const createBoardSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  description: z.string().max(5000).optional(),
+  color: hexColor.optional(),
+  icon: z.string().max(40).optional(),
+  /** Colunas iniciais; padrão: A fazer / Fazendo / Concluído */
+  columns: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
+});
+export const updateBoardSchema = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  description: z.string().max(5000).optional(),
+  color: hexColor.optional(),
+  icon: z.string().max(40).optional(),
+  archived: z.boolean().optional(),
+});
+
+export const createColumnSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  color: hexColor.optional(),
+  wipLimit: z.number().int().positive().nullable().optional(),
+  isDone: z.boolean().optional(),
+  index: z.number().int().min(0).optional(),
+});
+export const updateColumnSchema = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
+  color: hexColor.optional(),
+  wipLimit: z.number().int().positive().nullable().optional(),
+  isDone: z.boolean().optional(),
+});
+export const moveColumnSchema = z.object({ index: z.number().int().min(0) });
+
+export const checklistItemSchema = z.object({
+  id: z.string().min(1).max(64),
+  text: z.string().max(500),
+  done: z.boolean(),
+});
+
+export const createCardSchema = z.object({
+  title: z.string().trim().min(1).max(300),
+  description: z.string().max(20000).optional(),
+  priority: prioritySchema.optional(),
+  color: hexColor.nullable().optional(),
+  startDate: dateInput.optional(),
+  dueDate: dateInput.optional(),
+  checklist: z.array(checklistItemSchema).max(200).optional(),
+  labelIds: z.array(z.uuid()).max(50).optional(),
+  index: z.number().int().min(0).optional(),
+});
+export const updateCardSchema = z.object({
+  title: z.string().trim().min(1).max(300).optional(),
+  description: z.string().max(20000).optional(),
+  priority: prioritySchema.optional(),
+  color: hexColor.nullable().optional(),
+  startDate: dateInput.optional(),
+  dueDate: dateInput.optional(),
+  checklist: z.array(checklistItemSchema).max(200).optional(),
+  labelIds: z.array(z.uuid()).max(50).optional(),
+  archived: z.boolean().optional(),
+});
+export const moveCardSchema = z.object({
+  columnId: z.uuid(),
+  index: z.number().int().min(0).optional(),
+});
+
+export const cardQuerySchema = z.object({
+  boardId: z.uuid().optional(),
+  q: z.string().max(200).optional(),
+  priority: prioritySchema.optional(),
+  dueBefore: dateInput.optional(),
+  dueAfter: dateInput.optional(),
+  overdue: queryBool.optional(),
+  includeCompleted: queryBool.optional(),
+  includeArchived: queryBool.optional(),
+  limit: z.coerce.number().int().min(1).max(500).optional(),
+});
+
+export const createLabelSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  color: hexColor.optional(),
+});
+export const updateLabelSchema = createLabelSchema.partial();
+
+export const createDrawingSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  boardId: z.uuid().nullable().optional(),
+  scene: z.record(z.string(), z.unknown()).optional(),
+});
+export const updateDrawingSchema = createDrawingSchema.partial();
+
+const planNodeSchema = z.object({
+  id: z.string().min(1).max(64),
+  type: z.string().max(40).optional(),
+  position: z.object({ x: z.number(), y: z.number() }),
+  data: z.object({
+    label: z.string().max(300),
+    notes: z.string().max(5000).optional(),
+    status: z.enum(['todo', 'doing', 'done', 'blocked']),
+    cardId: z.uuid().nullable().optional(),
+    color: hexColor.optional(),
+  }),
+});
+const planEdgeSchema = z.object({
+  id: z.string().min(1).max(140),
+  source: z.string().min(1).max(64),
+  target: z.string().min(1).max(64),
+  label: z.string().max(120).optional(),
+});
+export const createPlanTreeSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  description: z.string().max(5000).optional(),
+  boardId: z.uuid().nullable().optional(),
+  nodes: z.array(planNodeSchema).max(2000).optional(),
+  edges: z.array(planEdgeSchema).max(4000).optional(),
+});
+export const updatePlanTreeSchema = createPlanTreeSchema.partial();
+
+export const uuidParam = z.object({ id: z.uuid() });
+
+export type CreateBoardInput = z.input<typeof createBoardSchema>;
+export type UpdateBoardInput = z.input<typeof updateBoardSchema>;
+export type CreateColumnInput = z.input<typeof createColumnSchema>;
+export type UpdateColumnInput = z.input<typeof updateColumnSchema>;
+export type CreateCardInput = z.input<typeof createCardSchema>;
+export type UpdateCardInput = z.input<typeof updateCardSchema>;
+export type MoveCardInput = z.input<typeof moveCardSchema>;
+export type CardQuery = z.input<typeof cardQuerySchema>;
+export type CreateLabelInput = z.input<typeof createLabelSchema>;
+export type CreateDrawingInput = z.input<typeof createDrawingSchema>;
+export type UpdateDrawingInput = z.input<typeof updateDrawingSchema>;
+export type CreatePlanTreeInput = z.input<typeof createPlanTreeSchema>;
+export type UpdatePlanTreeInput = z.input<typeof updatePlanTreeSchema>;

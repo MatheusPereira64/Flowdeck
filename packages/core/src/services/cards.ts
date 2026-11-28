@@ -1,0 +1,183 @@
+import { and, asc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, type SQL } from 'drizzle-orm';
+import type { Db } from '../db.js';
+import { DomainError, NotFoundError } from '../errors.js';
+import { evenPositions, positionAt } from '../position.js';
+import { boards, cardLabels, cards, columns, labels } from '../schema.js';
+import {
+  cardQuerySchema,
+  createCardSchema,
+  moveCardSchema,
+  updateCardSchema,
+  type CardQuery,
+  type CreateCardInput,
+  type MoveCardInput,
+  type UpdateCardInput,
+} from '../validation.js';
+import { logActivity, type Actor } from './activity.js';
+import { getColumnOrThrow } from './columns.js';
+
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+async function resolveCardPosition(tx: Tx, columnId: string, index: number | undefined, excludeId?: string) {
+  const rows = await tx
+    .select({ id: cards.id, position: cards.position })
+    .from(cards)
+    .where(
+      excludeId
+        ? and(eq(cards.columnId, columnId), eq(cards.archived, false), ne(cards.id, excludeId))
+        : and(eq(cards.columnId, columnId), eq(cards.archived, false)),
+    )
+    .orderBy(asc(cards.position));
+  const pos = positionAt(
+    rows.map((r) => r.position),
+    index,
+  );
+  if (pos !== null) return pos;
+  const fresh = evenPositions(rows.length);
+  for (const [i, r] of rows.entries()) {
+    await tx.update(cards).set({ position: fresh[i]! }).where(eq(cards.id, r.id));
+  }
+  return positionAt(fresh, index)!;
+}
+
+async function setLabels(tx: Tx, cardId: string, boardId: string, labelIds: string[]) {
+  const unique = [...new Set(labelIds)];
+  if (unique.length) {
+    const valid = await tx
+      .select({ id: labels.id })
+      .from(labels)
+      .where(and(eq(labels.boardId, boardId), inArray(labels.id, unique)));
+    if (valid.length !== unique.length) throw new DomainError('Uma ou mais etiquetas não pertencem a este quadro');
+  }
+  await tx.delete(cardLabels).where(eq(cardLabels.cardId, cardId));
+  if (unique.length) await tx.insert(cardLabels).values(unique.map((labelId) => ({ cardId, labelId })));
+}
+
+async function labelIdsOf(db: Db | Tx, cardId: string) {
+  const rows = await db.select({ id: cardLabels.labelId }).from(cardLabels).where(eq(cardLabels.cardId, cardId));
+  return rows.map((r) => r.id);
+}
+
+export async function getCard(db: Db, id: string) {
+  const [card] = await db.select().from(cards).where(eq(cards.id, id));
+  if (!card) throw new NotFoundError('Card', id);
+  return { ...card, labelIds: await labelIdsOf(db, id) };
+}
+
+export async function createCard(db: Db, columnId: string, input: CreateCardInput, actor: Actor = 'user') {
+  const data = createCardSchema.parse(input);
+  return db.transaction(async (tx) => {
+    const col = await getColumnOrThrow(tx, columnId);
+    const position = await resolveCardPosition(tx, columnId, data.index);
+    const [card] = await tx
+      .insert(cards)
+      .values({
+        boardId: col.boardId,
+        columnId,
+        title: data.title,
+        description: data.description ?? '',
+        priority: data.priority ?? 'none',
+        color: data.color ?? null,
+        startDate: data.startDate ?? null,
+        dueDate: data.dueDate ?? null,
+        checklist: data.checklist ?? [],
+        completedAt: col.isDone ? new Date() : null,
+        position,
+      })
+      .returning();
+    if (data.labelIds?.length) await setLabels(tx, card!.id, col.boardId, data.labelIds);
+    await logActivity(tx, {
+      boardId: col.boardId,
+      cardId: card!.id,
+      actor,
+      action: 'card.created',
+      payload: { title: card!.title, column: col.name },
+    });
+    return { ...card!, labelIds: data.labelIds ?? [] };
+  });
+}
+
+export async function updateCard(db: Db, id: string, input: UpdateCardInput, actor: Actor = 'user') {
+  const { labelIds, ...data } = updateCardSchema.parse(input);
+  return db.transaction(async (tx) => {
+    const [card] = Object.keys(data).length
+      ? await tx.update(cards).set(data).where(eq(cards.id, id)).returning()
+      : await tx.select().from(cards).where(eq(cards.id, id));
+    if (!card) throw new NotFoundError('Card', id);
+    if (labelIds) await setLabels(tx, id, card.boardId, labelIds);
+    await logActivity(tx, {
+      boardId: card.boardId,
+      cardId: id,
+      actor,
+      action: 'card.updated',
+      payload: { fields: [...Object.keys(data), ...(labelIds ? ['labelIds'] : [])] },
+    });
+    return { ...card, labelIds: labelIds ?? (await labelIdsOf(tx, id)) };
+  });
+}
+
+export async function moveCard(db: Db, id: string, input: MoveCardInput, actor: Actor = 'user') {
+  const { columnId, index } = moveCardSchema.parse(input);
+  return db.transaction(async (tx) => {
+    const [card] = await tx.select().from(cards).where(eq(cards.id, id));
+    if (!card) throw new NotFoundError('Card', id);
+    const target = await getColumnOrThrow(tx, columnId);
+    if (target.boardId !== card.boardId) throw new DomainError('Não é possível mover cards entre quadros diferentes');
+    const position = await resolveCardPosition(tx, columnId, index, id);
+    const completedAt = target.isDone ? (card.completedAt ?? new Date()) : null;
+    const [updated] = await tx
+      .update(cards)
+      .set({ columnId, position, completedAt })
+      .where(eq(cards.id, id))
+      .returning();
+    if (card.columnId !== columnId) {
+      await logActivity(tx, {
+        boardId: card.boardId,
+        cardId: id,
+        actor,
+        action: 'card.moved',
+        payload: { title: card.title, from: card.columnId, to: columnId, toName: target.name },
+      });
+    }
+    return { ...updated!, labelIds: await labelIdsOf(tx, id) };
+  });
+}
+
+export async function deleteCard(db: Db, id: string, actor: Actor = 'user') {
+  const [card] = await db.delete(cards).where(eq(cards.id, id)).returning();
+  if (!card) throw new NotFoundError('Card', id);
+  await logActivity(db, { boardId: card.boardId, actor, action: 'card.deleted', payload: { title: card.title } });
+}
+
+/** Busca de cards entre quadros: texto, prioridade, prazos, atrasados. */
+export async function searchCards(db: Db, query: CardQuery = {}) {
+  const q = cardQuerySchema.parse(query);
+  const conds: SQL[] = [];
+  if (!q.includeArchived) conds.push(eq(cards.archived, false));
+  if (!q.includeCompleted) conds.push(isNull(cards.completedAt));
+  if (q.boardId) conds.push(eq(cards.boardId, q.boardId));
+  if (q.priority) conds.push(eq(cards.priority, q.priority));
+  if (q.q) {
+    const term = `%${q.q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
+    conds.push(or(ilike(cards.title, term), ilike(cards.description, term))!);
+  }
+  if (q.dueBefore) conds.push(lte(cards.dueDate, q.dueBefore));
+  if (q.dueAfter) conds.push(gte(cards.dueDate, q.dueAfter));
+  if (q.overdue) conds.push(isNotNull(cards.dueDate), lt(cards.dueDate, new Date()));
+
+  const rows = await db
+    .select({
+      card: cards,
+      columnName: columns.name,
+      boardName: boards.name,
+      boardColor: boards.color,
+    })
+    .from(cards)
+    .innerJoin(columns, eq(columns.id, cards.columnId))
+    .innerJoin(boards, eq(boards.id, cards.boardId))
+    .where(and(...conds))
+    .orderBy(asc(cards.dueDate), asc(cards.position))
+    .limit(q.limit ?? 100);
+
+  return rows.map((r) => ({ ...r.card, columnName: r.columnName, boardName: r.boardName, boardColor: r.boardColor }));
+}

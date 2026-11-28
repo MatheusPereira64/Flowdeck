@@ -1,0 +1,28 @@
+{
+  "name": "flowdeck",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:generate": "pnpm --filter @kanban/core db:generate",
+    "db:migrate": "pnpm --filter @kanban/core db:migrate",
+    "db:seed": "pnpm --filter @kanban/core db:seed",
+    "dev": "concurrently -n api,web -c blue,green \"pnpm --filter @kanban/api dev\" \"pnpm --filter @kanban/web dev\"",
+    "dev:api": "pnpm --filter @kanban/api dev",
+    "dev:web": "pnpm --filter @kanban/web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "mcp": "pnpm --filter @kanban/mcp start",
+    "bootstrap": "pnpm db:up && pnpm db:migrate && pnpm --filter @kanban/mcp build"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.7",
+    "typescript": "^5.9.3"
+  },
+  "description": "Kanban local com quadros, prazos, desenho (Excalidraw), \u00e1rvores de planos e servidor MCP para agentes de IA",
+  "engines": {
+    "node": ">=22"
+  }
+}

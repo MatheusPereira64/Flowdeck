@@ -1,0 +1,31 @@
+import { lazy, Suspense } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { Layout } from './components/Layout';
+import { AgendaPage } from './pages/AgendaPage';
+import { BoardPage } from './pages/BoardPage';
+import { BoardsPage } from './pages/BoardsPage';
+import { DrawingsPage } from './pages/DrawingsPage';
+import { PlanTreesPage } from './pages/PlanTreesPage';
+
+// Editores pesados (Excalidraw / React Flow) carregados sob demanda
+const DrawingEditorPage = lazy(() => import('./pages/DrawingEditorPage').then((m) => ({ default: m.DrawingEditorPage })));
+const PlanTreeEditorPage = lazy(() => import('./pages/PlanTreeEditorPage').then((m) => ({ default: m.PlanTreeEditorPage })));
+const loading = <div className="p-6 text-sm text-zinc-500">Carregando editor...</div>;
+
+export function App() {
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Navigate to="/boards" replace />} />
+        <Route path="/boards" element={<BoardsPage />} />
+        <Route path="/boards/:id" element={<BoardPage />} />
+        <Route path="/agenda" element={<AgendaPage />} />
+        <Route path="/drawings" element={<DrawingsPage />} />
+        <Route path="/drawings/:id" element={<Suspense fallback={loading}><DrawingEditorPage /></Suspense>} />
+        <Route path="/plans" element={<PlanTreesPage />} />
+        <Route path="/plans/:id" element={<Suspense fallback={loading}><PlanTreeEditorPage /></Suspense>} />
+        <Route path="*" element={<Navigate to="/boards" replace />} />
+      </Route>
+    </Routes>
+  );
+}

@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "flowdeck": {
+      "command": "node",
+      "args": ["F:\\Kanban Local\\apps\\mcp\\dist\\index.js"],
+      "env": {
+        "DATABASE_URL": "postgres://kanban:kanban@localhost:5434/kanban",
+        "KANBAN_AGENT_NAME": "claude"
+      }
+    }
+  }
+}

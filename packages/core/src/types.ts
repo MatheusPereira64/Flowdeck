@@ -1,0 +1,27 @@
+/**
+ * Tipos de domínio compartilhados com o front-end (importar com `import type`).
+ * Datas chegam como string ISO via JSON.
+ */
+import type { InferSelectModel } from 'drizzle-orm';
+import type * as s from './schema.js';
+
+type Jsonify<T> = { [K in keyof T]: T[K] extends Date ? string : T[K] extends Date | null ? string | null : T[K] };
+
+export type Priority = 'none' | 'low' | 'medium' | 'high' | 'urgent';
+export type { ChecklistItem, PlanEdge, PlanNode, PlanNodeStatus } from './schema.js';
+
+export type Board = Jsonify<InferSelectModel<typeof s.boards>>;
+export type Column = Jsonify<InferSelectModel<typeof s.columns>>;
+export type Card = Jsonify<InferSelectModel<typeof s.cards>> & { labelIds: string[] };
+export type Label = InferSelectModel<typeof s.labels>;
+export type Drawing = Jsonify<InferSelectModel<typeof s.drawings>>;
+export type DrawingSummary = Omit<Drawing, 'scene'>;
+export type PlanTree = Jsonify<InferSelectModel<typeof s.planTrees>>;
+export type PlanTreeSummary = Omit<PlanTree, 'nodes' | 'edges'> & { nodeCount: number; doneCount: number };
+export type Activity = Jsonify<InferSelectModel<typeof s.activity>>;
+
+export type BoardDetail = Board & {
+  labels: Label[];
+  columns: (Column & { cards: Card[] })[];
+};
+export type CardSearchResult = Omit<Card, 'labelIds'> & { columnName: string; boardName: string; boardColor: string };
