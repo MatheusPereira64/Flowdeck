@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { Palette, X } from 'lucide-react';
 import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { SWATCHES } from '../lib/format';
 
@@ -65,6 +65,7 @@ export function ColorPicker({ value, onChange, allowNone }: {
   onChange: (c: string | null) => void;
   allowNone?: boolean;
 }) {
+  const isCustom = !!value && !SWATCHES.includes(value);
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {allowNone && (
@@ -85,13 +86,23 @@ export function ColorPicker({ value, onChange, allowNone }: {
           title={c}
         />
       ))}
-      <input
-        type="color"
-        value={value ?? '#6366f1'}
-        onChange={(e) => onChange(e.target.value)}
-        className="size-6 cursor-pointer rounded-md border-0 bg-transparent p-0"
+      {/* Cor personalizada: ícone de paleta sobre o seletor nativo (que fica invisível por cima) */}
+      <label
         title="Cor personalizada"
-      />
+        className={`relative grid size-6 cursor-pointer place-items-center rounded-md border border-zinc-300 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800 ${
+          isCustom ? 'ring-2 ring-accent-500 ring-offset-1 dark:ring-offset-zinc-900' : ''
+        }`}
+        style={isCustom ? { background: value!, color: '#fff' } : undefined}
+      >
+        <Palette className="size-3.5 drop-shadow" />
+        <input
+          type="color"
+          value={value ?? '#6366f1'}
+          onChange={(e) => onChange(e.target.value)}
+          className="absolute inset-0 size-full cursor-pointer opacity-0"
+          aria-label="Cor personalizada"
+        />
+      </label>
     </div>
   );
 }
