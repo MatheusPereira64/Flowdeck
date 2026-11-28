@@ -24,6 +24,7 @@ import { api } from '../lib/api';
 import { useAppearance } from '../lib/appearance';
 import { LogoMark } from './Logo';
 import { OnboardingProvider } from './Onboarding';
+import { RemindersProvider } from '../lib/reminders';
 
 const RAIL: { to: string; label: string; icon: LucideIcon; match: string[] }[] = [
   { to: '/today', label: 'Meu dia', icon: Sun, match: ['/today'] },
@@ -77,6 +78,7 @@ export function Layout() {
 
   return (
     <OnboardingProvider>
+      <RemindersProvider>
       <div className="flex h-full">
         {/* Trilho de ícones (tablet e desktop) */}
         <nav className="hidden w-16 shrink-0 flex-col items-center gap-1 border-r border-zinc-200 bg-zinc-100 py-3 md:flex dark:border-zinc-800 dark:bg-zinc-950" aria-label="Principal">
@@ -155,6 +157,7 @@ export function Layout() {
           </button>
         </nav>
       </div>
+      </RemindersProvider>
     </OnboardingProvider>
   );
 }

@@ -1,6 +1,7 @@
 import { Check, Monitor, Moon, RotateCcw, Sun } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Logo, LogoMark } from '../components/Logo';
+import { RemindersSettings } from '../components/RemindersSettings';
 import { Button, ColorPicker, PageHeader } from '../components/ui';
 import { useAppearance, type BoardBg, type Density, type ThemeMode } from '../lib/appearance';
 
@@ -107,6 +108,12 @@ export function SettingsPage() {
                   {label}
                 </Choice>
               ))}
+            </div>
+          </Section>
+
+          <Section title="Lembretes" description="Avisos de prazo e resumo diário enquanto o Flowdeck está aberto.">
+            <div className="max-w-md">
+              <RemindersSettings />
             </div>
           </Section>
 

@@ -1,5 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlarmClock, CalendarClock, CalendarPlus, Circle, CircleCheck, Flame, Loader2, PlayCircle, Repeat, Sparkles, Sun } from 'lucide-react';
+import { useState } from 'react';
+import { Popover } from '../components/Popover';
+import { RemindersSettings } from '../components/RemindersSettings';
+import { useReminders } from '../lib/reminders';
+import { AlarmClock, Bell, BellRing, CalendarClock, CalendarPlus, Circle, CircleCheck, Flame, Loader2, PlayCircle, Repeat, Sparkles, Sun } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { EmptyState, ErrorBox } from '../components/ui';
@@ -32,6 +36,8 @@ export function TodayPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const day = useQuery({ queryKey: ['today'], queryFn: api.cards.today, refetchInterval: 30_000 });
+  const reminders = useReminders();
+  const [bellOpen, setBellOpen] = useState(false);
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['today'] });
     qc.invalidateQueries({ queryKey: ['board'] });
@@ -125,6 +131,19 @@ export function TodayPage() {
               {now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}
               {d && ` · ${d.stats.done} de ${d.stats.planned} concluídos`}
             </p>
+          </div>
+          <div className="relative">
+            <button
+              onClick={() => setBellOpen((v) => !v)}
+              className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${reminders.prefs.enabled ? 'border-accent-500/50 text-accent-500' : 'border-zinc-300 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300'}`}
+              title="Lembretes"
+            >
+              {reminders.prefs.enabled ? <BellRing className="size-4" /> : <Bell className="size-4" />}
+              <span className="hidden sm:inline">Lembretes</span>
+            </button>
+            <Popover open={bellOpen} onClose={() => setBellOpen(false)} title="Lembretes" align="right" width="w-80">
+              <RemindersSettings />
+            </Popover>
           </div>
           <button
             onClick={() => plan.mutate()}

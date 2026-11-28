@@ -11,8 +11,9 @@ Legenda: ✅ pronto · 🚧 em andamento · ⏳ planejado
 - ✅ Documentos, árvores de planos e desenhos (o agente também desenha)
 - ✅ Servidor MCP com 31 ferramentas
 - ✅ Aparência personalizável, tutorial e layout responsivo
+- ✅ Etapa 1 (v0.6): cards recorrentes, Meu dia e lembretes
 
-## Etapa 1 — Rotina 🚧
+## Etapa 1 — Rotina ✅
 
 Objetivo: o Flowdeck lembrar e repetir as coisas por você.
 
@@ -20,9 +21,9 @@ Objetivo: o Flowdeck lembrar e repetir as coisas por você.
 | --- | --- | --- |
 | Cards recorrentes | Repetir por dia, dias úteis, semana (dias escolhidos), mês ou intervalo. Ao concluir, cria a próxima ocorrência com o checklist zerado. Agentes podem definir recorrência. | ✅ |
 | Visão "Meu dia" | Atrasados, hoje, em andamento e próximos dias de **todos** os quadros, com ações rápidas (concluir, adiar para amanhã) e "planejar meu dia com o agente". | ✅ |
-| Lembretes | Notificações do navegador para prazos (no horário e com antecedência configurável) e um resumo diário. | 🚧 |
+| Lembretes | Notificações do navegador para prazos (no horário e com antecedência configurável) e um resumo diário. | ✅ |
 
-## Etapa 2 — Agentes proativos ⏳
+## Etapa 2 — Agentes proativos ⏳ (próxima)
 
 | Item | Descrição |
 | --- | --- |
