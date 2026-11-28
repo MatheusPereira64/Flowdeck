@@ -18,6 +18,9 @@ export type Drawing = Jsonify<InferSelectModel<typeof s.drawings>>;
 export type DrawingSummary = Omit<Drawing, 'scene'>;
 export type PlanTree = Jsonify<InferSelectModel<typeof s.planTrees>>;
 export type PlanTreeSummary = Omit<PlanTree, 'nodes' | 'edges'> & { nodeCount: number; doneCount: number };
+export type ChatConversation = Jsonify<InferSelectModel<typeof s.chatConversations>>;
+export type ChatMessage = Jsonify<InferSelectModel<typeof s.chatMessages>>;
+export type { ToolCallLog } from './schema.js';
 export type Activity = Jsonify<InferSelectModel<typeof s.activity>>;
 
 export type BoardDetail = Board & {

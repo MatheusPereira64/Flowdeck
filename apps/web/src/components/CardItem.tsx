@@ -1,7 +1,7 @@
 import type { Card, Label } from '@kanban/core/types';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { CheckSquare, Clock, TextIcon } from 'lucide-react';
+import { CheckCircle2, CheckSquare, Clock, TextIcon } from 'lucide-react';
 import { DUE_CLASS, dueState, formatDue, PRIORITY_META } from '../lib/format';
 
 export function CardView({ card, labels, dragging }: { card: Card; labels: Map<string, Label>; dragging?: boolean }) {
@@ -9,24 +9,28 @@ export function CardView({ card, labels, dragging }: { card: Card; labels: Map<s
   const due = card.dueDate ? (card.completedAt ? 'later' : dueState(card.dueDate)) : null;
   return (
     <div
-      className={`relative overflow-hidden rounded-lg border border-zinc-200 bg-white p-2.5 text-sm shadow-sm dark:border-zinc-800 dark:bg-zinc-900 ${
-        dragging ? 'rotate-2 shadow-xl ring-2 ring-accent-500/50' : 'hover:border-zinc-300 dark:hover:border-zinc-700'
+      className={`relative overflow-hidden rounded-lg border border-zinc-200 bg-white text-sm shadow-sm dark:border-zinc-800 dark:bg-zinc-900 ${
+        dragging ? 'rotate-2 shadow-xl ring-2 ring-accent-500/50' : 'hover:ring-2 hover:ring-accent-500/40'
       }`}
     >
-      {card.color && <div className="absolute inset-y-0 left-0 w-1" style={{ background: card.color }} />}
+      {card.color && <div className="h-8 w-full" style={{ background: card.color }} />}
+      <div className="p-2.5">
       {card.labelIds.length > 0 && (
         <div className="mb-1.5 flex flex-wrap gap-1">
           {card.labelIds.map((id) => {
             const l = labels.get(id);
             return l ? (
-              <span key={id} className="rounded px-1.5 py-0.5 text-[11px] font-medium text-white" style={{ background: l.color }}>
+              <span key={id} className="rounded-sm px-2 py-0.5 text-[11px] leading-4 font-semibold text-white" style={{ background: l.color }}>
                 {l.name}
               </span>
             ) : null;
           })}
         </div>
       )}
-      <div className={`font-medium leading-snug ${card.completedAt ? 'text-zinc-400 line-through' : ''}`}>{card.title}</div>
+      <div className={`flex items-start gap-1.5 leading-snug font-medium ${card.completedAt ? 'text-zinc-400' : ''}`}>
+        {card.completedAt && <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-500" aria-label="Concluído" />}
+        <span>{card.title}</span>
+      </div>
       <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
         {card.priority !== 'none' && (
           <span className={`rounded px-1.5 py-0.5 font-medium ${PRIORITY_META[card.priority].className}`}>
@@ -44,6 +48,7 @@ export function CardView({ card, labels, dragging }: { card: Card; labels: Map<s
           </span>
         )}
         {card.description && <TextIcon className="size-3 text-zinc-400" />}
+      </div>
       </div>
     </div>
   );

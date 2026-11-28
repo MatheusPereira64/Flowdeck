@@ -26,6 +26,7 @@ export async function createBoard(db: Db, input: CreateBoardInput, actor: Actor 
         description: data.description ?? '',
         color: data.color,
         icon: data.icon,
+        background: data.background,
         position: (maxPos ?? 0) + 1024,
       })
       .returning();

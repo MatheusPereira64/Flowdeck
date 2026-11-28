@@ -4,6 +4,8 @@ import type {
   BoardDetail,
   Card,
   CardSearchResult,
+  ChatConversation,
+  ChatMessage,
   Column,
   Drawing,
   DrawingSummary,
@@ -54,7 +56,7 @@ export const api = {
     list: () => get<Board[]>('/boards'),
     get: (id: string) => get<BoardDetail>(`/boards/${id}`),
     create: (b: { name: string; description?: string; color?: string; columns?: string[] }) => post<Board>('/boards', b),
-    update: (id: string, b: Partial<Pick<Board, 'name' | 'description' | 'color' | 'archived'>>) =>
+    update: (id: string, b: Partial<Pick<Board, 'name' | 'description' | 'color' | 'archived' | 'background'>>) =>
       patch<Board>(`/boards/${id}`, b),
     remove: (id: string) => del(`/boards/${id}`),
     activity: (id: string) => get<Activity[]>(`/boards/${id}/activity?limit=50`),
@@ -80,6 +82,7 @@ export const api = {
   },
   labels: {
     create: (boardId: string, l: { name: string; color?: string }) => post<Label>(`/boards/${boardId}/labels`, l),
+    update: (id: string, l: { name?: string; color?: string }) => patch<Label>(`/labels/${id}`, l),
     remove: (id: string) => del(`/labels/${id}`),
   },
   drawings: {
@@ -96,5 +99,18 @@ export const api = {
     update: (id: string, t: Partial<Pick<PlanTree, 'name' | 'description' | 'nodes' | 'edges'>>) =>
       put<PlanTree>(`/plan-trees/${id}`, t),
     remove: (id: string) => del(`/plan-trees/${id}`),
+  },
+  chat: {
+    status: () => get<{ configured: boolean; provider: string | null; model: string | null; reason?: string }>('/chat/status'),
+    list: () => get<ChatConversation[]>('/chat/conversations'),
+    get: (id: string) => get<ChatConversation & { messages: ChatMessage[] }>(`/chat/conversations/${id}`),
+    create: () => post<ChatConversation>('/chat/conversations', {}),
+    rename: (id: string, title: string) => patch<ChatConversation>(`/chat/conversations/${id}`, { title }),
+    remove: (id: string) => del(`/chat/conversations/${id}`),
+    send: (id: string, content: string) =>
+      post<{ userMessage: ChatMessage; assistantMessage: ChatMessage }>(`/chat/conversations/${id}/messages`, {
+        content,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }),
   },
 };

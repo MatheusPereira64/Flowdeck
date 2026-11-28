@@ -31,6 +31,8 @@ export const boards = pgTable('boards', {
   description: text('description').notNull().default(''),
   color: text('color').notNull().default('#6366f1'),
   icon: text('icon').notNull().default('layout'),
+  /** Fundo do quadro: '' (padrão), preset ('grad:ocean'), cor ('#0ea5e9') ou URL de imagem */
+  background: text('background').notNull().default(''),
   position: doublePrecision('position').notNull().default(0),
   archived: boolean('archived').notNull().default(false),
   ...timestamps,
@@ -150,6 +152,29 @@ export const activity = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('activity_board_idx').on(t.boardId, t.createdAt)],
+);
+
+export type ToolCallLog = { name: string; args: Record<string, unknown>; ok: boolean; summary: string };
+
+export const chatConversations = pgTable('chat_conversations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  title: text('title').notNull().default('Nova conversa'),
+  ...timestamps,
+});
+
+export const chatMessages = pgTable(
+  'chat_messages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => chatConversations.id, { onDelete: 'cascade' }),
+    role: text('role').$type<'user' | 'assistant'>().notNull(),
+    content: text('content').notNull(),
+    toolCalls: jsonb('tool_calls').$type<ToolCallLog[]>().notNull().default(sql`'[]'::jsonb`),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('chat_messages_conv_idx').on(t.conversationId, t.createdAt)],
 );
 
 export const boardsRelations = relations(boards, ({ many }) => ({

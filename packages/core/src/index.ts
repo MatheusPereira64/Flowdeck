@@ -10,4 +10,6 @@ export * from './services/cards.js';
 export * from './services/labels.js';
 export * from './services/drawings.js';
 export * from './services/planTrees.js';
+export * from './services/chat.js';
+export * from './agent/tools.js';
 export type * from './types.js';

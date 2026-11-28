@@ -1,0 +1,416 @@
+import { z } from 'zod';
+import type { Db } from '../db.js';
+import { listActivity } from '../services/activity.js';
+import { createBoard, getBoardDetail, listBoards, updateBoard } from '../services/boards.js';
+import { createCard, deleteCard, getCard, moveCard, searchCards, updateCard } from '../services/cards.js';
+import { createColumn } from '../services/columns.js';
+import { createDrawing, getDrawing, listDrawings, updateDrawing } from '../services/drawings.js';
+import { createLabel } from '../services/labels.js';
+import { addPlanNode, createPlanTree, getPlanTree, listPlanTrees, updatePlanNode } from '../services/planTrees.js';
+import { priorities } from '../validation.js';
+import { buildElements, flowchartSpecs, mindmapSpecs, nextOrigin, type ShapeSpec } from './excalidraw.js';
+
+/**
+ * Ferramentas do agente — fonte única usada pelo servidor MCP e pelo Chat do app.
+ */
+export type ToolContext = { db: Db; actor: string };
+export type AgentTool = {
+  name: string;
+  description: string;
+  shape: z.ZodRawShape;
+  destructive?: boolean;
+  run: (args: Record<string, unknown>, ctx: ToolContext) => Promise<unknown>;
+};
+
+function tool<S extends z.ZodRawShape>(def: {
+  name: string;
+  description: string;
+  shape: S;
+  destructive?: boolean;
+  run: (args: z.infer<z.ZodObject<S>>, ctx: ToolContext) => Promise<unknown>;
+}): AgentTool {
+  return {
+    ...def,
+    run: (args, ctx) => def.run(z.object(def.shape).parse(args), ctx),
+  };
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const norm = (s: string) => s.trim().toLowerCase();
+
+/** Aceita id ou nome (case-insensitive) do quadro. */
+export async function resolveBoardId(db: Db, ref: string): Promise<string> {
+  if (UUID_RE.test(ref)) return ref;
+  const all = await listBoards(db);
+  const match = all.filter((b) => norm(b.name) === norm(ref));
+  if (match.length === 1) return match[0]!.id;
+  if (match.length > 1) throw new Error(`Mais de um quadro com o nome "${ref}"; use o id`);
+  throw new Error(`Quadro não encontrado: "${ref}". Quadros: ${all.map((b) => b.name).join(', ') || '(nenhum)'}`);
+}
+
+async function resolveColumn(db: Db, boardRef: string, columnRef: string) {
+  const board = await getBoardDetail(db, await resolveBoardId(db, boardRef));
+  const col = UUID_RE.test(columnRef)
+    ? board.columns.find((c) => c.id === columnRef)
+    : board.columns.find((c) => norm(c.name) === norm(columnRef));
+  if (!col) throw new Error(`Coluna "${columnRef}" não existe. Colunas: ${board.columns.map((c) => c.name).join(', ')}`);
+  return { board, col };
+}
+
+async function resolveDrawing(db: Db, ref: string | undefined, title: string | undefined) {
+  if (ref) {
+    if (UUID_RE.test(ref)) return getDrawing(db, ref);
+    const found = (await listDrawings(db)).find((d) => norm(d.name) === norm(ref));
+    if (found) return getDrawing(db, found.id);
+  }
+  return createDrawing(db, { name: title ?? ref ?? 'Desenho do agente' });
+}
+
+async function appendToDrawing(db: Db, ref: string | undefined, title: string | undefined, build: (origin: { x: number; y: number }) => ShapeSpec[]) {
+  const drawing = await resolveDrawing(db, ref, title);
+  const scene = drawing.scene as { elements?: { x: number; y: number; height: number; isDeleted?: boolean }[] };
+  const existing = scene.elements ?? [];
+  const els = buildElements(build(nextOrigin(existing)));
+  await updateDrawing(db, drawing.id, { scene: { ...scene, elements: [...existing, ...els] } });
+  return { drawingId: drawing.id, drawingName: drawing.name, added: els.length, url: `/drawings/${drawing.id}` };
+}
+
+const compactCard = (c: { id: string; title: string; priority: string; dueDate: Date | string | null; labelIds?: string[] }) => ({
+  id: c.id,
+  title: c.title,
+  priority: c.priority,
+  dueDate: c.dueDate,
+  labelIds: c.labelIds,
+});
+
+const dateArg = z.string().describe('Data ISO 8601, ex.: 2026-12-01 ou 2026-12-01T18:00:00-04:00');
+const statusEnum = z.enum(['todo', 'doing', 'done', 'blocked']);
+const shapeSchema = z.object({
+  ref: z.string().optional().describe('Identificador para ligar setas (ex.: "a")'),
+  type: z.enum(['rectangle', 'ellipse', 'diamond', 'text', 'arrow']),
+  text: z.string().optional(),
+  x: z.number().optional(),
+  y: z.number().optional(),
+  width: z.number().optional(),
+  height: z.number().optional(),
+  color: z.string().optional().describe('#RRGGBB'),
+  from: z.string().optional().describe('Seta: ref da forma de origem'),
+  to: z.string().optional().describe('Seta: ref da forma de destino'),
+});
+
+export const agentTools: AgentTool[] = [
+  tool({
+    name: 'list_boards',
+    description: 'Lista os quadros (projetos/áreas da rotina) com id, nome e descrição.',
+    shape: {},
+    run: async (_a, { db }) => (await listBoards(db)).map(({ id, name, description, color }) => ({ id, name, description, color })),
+  }),
+  tool({
+    name: 'get_board',
+    description: 'Retorna um quadro com colunas, cards (resumidos) e etiquetas. Aceita id ou nome do quadro.',
+    shape: { board: z.string().describe('id ou nome do quadro') },
+    run: async ({ board }, { db }) => {
+      const b = await getBoardDetail(db, await resolveBoardId(db, board));
+      return {
+        id: b.id,
+        name: b.name,
+        description: b.description,
+        labels: b.labels.map(({ id, name }) => ({ id, name })),
+        columns: b.columns.map((c) => ({ id: c.id, name: c.name, isDone: c.isDone, wipLimit: c.wipLimit, cards: c.cards.map(compactCard) })),
+      };
+    },
+  }),
+  tool({
+    name: 'create_board',
+    description: 'Cria um quadro. Sem `columns`, cria Backlog / A fazer / Em andamento / Concluído. A última coluna vira a de concluídos.',
+    shape: {
+      name: z.string(),
+      description: z.string().optional(),
+      color: z.string().optional().describe('#RRGGBB'),
+      columns: z.array(z.string()).optional(),
+    },
+    run: (a, { db, actor }) => createBoard(db, a, actor),
+  }),
+  tool({
+    name: 'update_board',
+    description:
+      'Altera nome, descrição, cor ou fundo de um quadro. Fundos: "" (padrão), "grad:ocean|forest|sunset|aurora|berry|slate|sky|amber", cor "#RRGGBB" ou URL https de imagem.',
+    shape: {
+      board: z.string().describe('id ou nome do quadro'),
+      name: z.string().optional(),
+      description: z.string().optional(),
+      color: z.string().optional(),
+      background: z.string().optional(),
+    },
+    run: async ({ board, ...rest }, { db, actor }) => updateBoard(db, await resolveBoardId(db, board), rest, actor),
+  }),
+  tool({
+    name: 'create_column',
+    description: 'Adiciona uma coluna (status) a um quadro.',
+    shape: {
+      board: z.string().describe('id ou nome do quadro'),
+      name: z.string(),
+      isDone: z.boolean().optional().describe('Marca a coluna como "concluído"'),
+      index: z.number().int().min(0).optional(),
+    },
+    run: async ({ board, ...rest }, { db, actor }) => createColumn(db, await resolveBoardId(db, board), rest, actor),
+  }),
+  tool({
+    name: 'create_card',
+    description: 'Cria um card numa coluna. Use get_board para descobrir colunas e etiquetas.',
+    shape: {
+      board: z.string().describe('id ou nome do quadro'),
+      column: z.string().describe('id ou nome da coluna'),
+      title: z.string(),
+      description: z.string().optional(),
+      priority: z.enum(priorities).optional(),
+      dueDate: dateArg.optional(),
+      startDate: dateArg.optional(),
+      color: z.string().optional().describe('Cor da capa #RRGGBB'),
+      labelIds: z.array(z.string()).optional(),
+      checklist: z.array(z.string()).optional().describe('Itens de checklist (texto)'),
+    },
+    run: async ({ board, column, checklist, ...rest }, { db, actor }) => {
+      const { col } = await resolveColumn(db, board, column);
+      return createCard(db, col.id, { ...rest, checklist: checklist?.map((text, i) => ({ id: `${Date.now()}-${i}`, text, done: false })) }, actor);
+    },
+  }),
+  tool({
+    name: 'update_card',
+    description: 'Atualiza campos de um card. Para limpar prazo, envie dueDate: null.',
+    shape: {
+      cardId: z.string(),
+      title: z.string().optional(),
+      description: z.string().optional(),
+      priority: z.enum(priorities).optional(),
+      dueDate: dateArg.nullable().optional(),
+      startDate: dateArg.nullable().optional(),
+      color: z.string().nullable().optional().describe('Cor da capa #RRGGBB'),
+      labelIds: z.array(z.string()).optional(),
+      archived: z.boolean().optional(),
+    },
+    run: ({ cardId, ...rest }, { db, actor }) => updateCard(db, cardId, rest, actor),
+  }),
+  tool({
+    name: 'toggle_checklist_item',
+    description: 'Marca/desmarca um item do checklist de um card (por id do item ou texto).',
+    shape: { cardId: z.string(), item: z.string().describe('id ou texto do item'), done: z.boolean() },
+    run: async ({ cardId, item, done }, { db, actor }) => {
+      const card = await getCard(db, cardId);
+      let found = false;
+      const checklist = card.checklist.map((i) => {
+        if (i.id === item || norm(i.text) === norm(item)) {
+          found = true;
+          return { ...i, done };
+        }
+        return i;
+      });
+      if (!found) throw new Error(`Item "${item}" não encontrado no checklist`);
+      return updateCard(db, cardId, { checklist }, actor);
+    },
+  }),
+  tool({
+    name: 'move_card',
+    description: 'Move um card para outra coluna (do mesmo quadro). `index` 0 = topo; omitido = final.',
+    shape: { cardId: z.string(), column: z.string().describe('id ou nome da coluna de destino'), index: z.number().int().min(0).optional() },
+    run: async ({ cardId, column, index }, { db, actor }) => {
+      const card = await getCard(db, cardId);
+      const { col } = await resolveColumn(db, card.boardId, column);
+      return moveCard(db, cardId, { columnId: col.id, index }, actor);
+    },
+  }),
+  tool({
+    name: 'complete_card',
+    description: 'Conclui um card movendo-o para a coluna marcada como "concluído" do quadro.',
+    shape: { cardId: z.string() },
+    run: async ({ cardId }, { db, actor }) => {
+      const card = await getCard(db, cardId);
+      const board = await getBoardDetail(db, card.boardId);
+      const done = board.columns.find((c) => c.isDone) ?? board.columns.at(-1);
+      if (!done) throw new Error('Quadro sem colunas');
+      return moveCard(db, cardId, { columnId: done.id }, actor);
+    },
+  }),
+  tool({
+    name: 'delete_card',
+    description: 'Exclui um card permanentemente. Prefira update_card com archived: true. Só use se o usuário pedir explicitamente para excluir.',
+    shape: { cardId: z.string() },
+    destructive: true,
+    run: async ({ cardId }, { db, actor }) => {
+      await deleteCard(db, cardId, actor);
+      return { deleted: cardId };
+    },
+  }),
+  tool({
+    name: 'search_cards',
+    description: 'Busca cards em todos os quadros por texto, prioridade e prazo. Por padrão ignora concluídos.',
+    shape: {
+      q: z.string().optional(),
+      board: z.string().optional().describe('id ou nome do quadro'),
+      priority: z.enum(priorities).optional(),
+      dueBefore: dateArg.optional(),
+      dueAfter: dateArg.optional(),
+      overdue: z.boolean().optional(),
+      includeCompleted: z.boolean().optional(),
+      limit: z.number().int().min(1).max(200).optional(),
+    },
+    run: async ({ board, ...rest }, { db }) => {
+      const boardId = board ? await resolveBoardId(db, board) : undefined;
+      return (await searchCards(db, { ...rest, boardId })).map((c) => ({ ...compactCard(c), board: c.boardName, column: c.columnName, completedAt: c.completedAt }));
+    },
+  }),
+  tool({
+    name: 'upcoming_deadlines',
+    description: 'Agenda: cards com prazo nos próximos N dias (padrão 7), mais os atrasados.',
+    shape: { days: z.number().int().min(1).max(365).optional() },
+    run: async ({ days }, { db }) => {
+      const until = new Date(Date.now() + (days ?? 7) * 86_400_000).toISOString();
+      const now = Date.now();
+      return (await searchCards(db, { dueBefore: until, limit: 200 }))
+        .filter((c) => c.dueDate)
+        .map((c) => ({ ...compactCard(c), board: c.boardName, column: c.columnName, overdue: new Date(c.dueDate!).getTime() < now }));
+    },
+  }),
+  tool({
+    name: 'create_label',
+    description: 'Cria uma etiqueta (tag) num quadro.',
+    shape: { board: z.string(), name: z.string(), color: z.string().optional().describe('#RRGGBB') },
+    run: async ({ board, ...rest }, { db }) => createLabel(db, await resolveBoardId(db, board), rest),
+  }),
+  tool({
+    name: 'recent_activity',
+    description: 'Histórico recente de ações (do usuário e dos agentes) num quadro.',
+    shape: { board: z.string(), limit: z.number().int().min(1).max(200).optional() },
+    run: async ({ board, limit }, { db }) => listActivity(db, { boardId: await resolveBoardId(db, board), limit }),
+  }),
+  tool({
+    name: 'list_plan_trees',
+    description: 'Lista as árvores de planos/caminhos com progresso.',
+    shape: {},
+    run: (_a, { db }) => listPlanTrees(db),
+  }),
+  tool({
+    name: 'get_plan_tree',
+    description: 'Retorna uma árvore de planos com nós e arestas.',
+    shape: { treeId: z.string() },
+    run: async ({ treeId }, { db }) => {
+      const t = await getPlanTree(db, treeId);
+      return {
+        id: t.id,
+        name: t.name,
+        description: t.description,
+        nodes: t.nodes.map((n) => ({ id: n.id, ...n.data })),
+        edges: t.edges.map(({ source, target, label }) => ({ source, target, label })),
+      };
+    },
+  }),
+  tool({
+    name: 'create_plan_tree',
+    description:
+      'Cria uma árvore de planos. Opcionalmente já com a estrutura completa em `outline` (nós raiz com filhos aninhados) — prefira isso a várias chamadas de add_plan_node.',
+    shape: {
+      name: z.string(),
+      description: z.string().optional(),
+      outline: z
+        .array(
+          z.object({
+            label: z.string(),
+            status: statusEnum.optional(),
+            children: z.array(z.object({ label: z.string(), status: statusEnum.optional(), children: z.array(z.object({ label: z.string() })).optional() })).optional(),
+          }),
+        )
+        .optional(),
+    },
+    run: async ({ outline, ...rest }, { db }) => {
+      const tree = await createPlanTree(db, rest);
+      type Item = { label: string; status?: 'todo' | 'doing' | 'done' | 'blocked'; children?: Item[] };
+      const add = async (items: Item[] | undefined, parentId?: string) => {
+        for (const it of items ?? []) {
+          const { node } = await addPlanNode(db, tree.id, { label: it.label, status: it.status, parentId });
+          await add(it.children, node.id);
+        }
+      };
+      await add(outline as Item[] | undefined);
+      const t = await getPlanTree(db, tree.id);
+      return { id: t.id, name: t.name, nodes: t.nodes.length, url: `/plans/${t.id}` };
+    },
+  }),
+  tool({
+    name: 'add_plan_node',
+    description: 'Adiciona um nó à árvore; com parentId vira filho desse nó. Pode ligar a um card.',
+    shape: {
+      treeId: z.string(),
+      label: z.string(),
+      parentId: z.string().optional(),
+      status: statusEnum.optional(),
+      notes: z.string().optional(),
+      cardId: z.string().optional(),
+    },
+    run: async ({ treeId, ...rest }, { db }) => (await addPlanNode(db, treeId, rest)).node,
+  }),
+  tool({
+    name: 'update_plan_node',
+    description: 'Atualiza rótulo, status, notas ou card vinculado de um nó.',
+    shape: {
+      treeId: z.string(),
+      nodeId: z.string(),
+      label: z.string().optional(),
+      status: statusEnum.optional(),
+      notes: z.string().optional(),
+      cardId: z.string().nullable().optional(),
+    },
+    run: async ({ treeId, nodeId, ...patch }, { db }) => {
+      const t = await updatePlanNode(db, treeId, nodeId, patch);
+      return { id: t.id, updatedNode: t.nodes.find((n) => n.id === nodeId) };
+    },
+  }),
+  tool({
+    name: 'list_drawings',
+    description: 'Lista os desenhos (quadros brancos estilo Excalidraw).',
+    shape: {},
+    run: async (_a, { db }) => (await listDrawings(db)).map(({ id, name, updatedAt }) => ({ id, name, updatedAt })),
+  }),
+  tool({
+    name: 'draw_flowchart',
+    description:
+      'Desenha um fluxograma (caixas ligadas por setas) num desenho. Etapas terminadas em "?" viram losangos de decisão. Sem `drawing`, cria um desenho novo com `title`.',
+    shape: {
+      steps: z.array(z.string()).min(2).max(30),
+      direction: z.enum(['vertical', 'horizontal']).optional(),
+      drawing: z.string().optional().describe('id ou nome de um desenho existente'),
+      title: z.string().optional().describe('Nome do desenho novo'),
+    },
+    run: ({ steps, direction, drawing, title }, { db }) => appendToDrawing(db, drawing, title, (o) => flowchartSpecs(steps, direction ?? 'vertical', o)),
+  }),
+  tool({
+    name: 'draw_mindmap',
+    description: 'Desenha um mapa mental (centro + ramos + sub-itens) num desenho. Sem `drawing`, cria um novo com `title`.',
+    shape: {
+      center: z.string(),
+      branches: z.array(z.object({ label: z.string(), children: z.array(z.string()).max(8).optional() })).min(1).max(10),
+      drawing: z.string().optional(),
+      title: z.string().optional(),
+    },
+    run: ({ center, branches, drawing, title }, { db }) =>
+      appendToDrawing(db, drawing, title, (o) => mindmapSpecs(center, branches, { x: o.x + 500, y: o.y + 400 })),
+  }),
+  tool({
+    name: 'draw_shapes',
+    description:
+      'Desenha formas livres (retângulo, elipse, losango, texto, seta) num desenho. Dê `ref` às formas e use from/to nas setas para ligá-las. Coordenadas são opcionais (posicionamento automático).',
+    shape: {
+      shapes: z.array(shapeSchema).min(1).max(100),
+      drawing: z.string().optional(),
+      title: z.string().optional(),
+    },
+    run: ({ shapes, drawing, title }, { db }) => appendToDrawing(db, drawing, title, () => shapes),
+  }),
+];
+
+export const agentToolMap = new Map(agentTools.map((t) => [t.name, t]));
+
+/** JSON Schema de entrada (para provedores de LLM com tool use). */
+export function toolJsonSchema(t: AgentTool): Record<string, unknown> {
+  const { $schema: _ignored, ...schema } = z.toJSONSchema(z.object(t.shape)) as Record<string, unknown>;
+  return schema;
+}

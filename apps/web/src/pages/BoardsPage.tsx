@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, X } from 'lucide-react';
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, ColorPicker, EmptyState, ErrorBox, inputClass, Modal, PageHeader } from '../components/ui';
 import { api } from '../lib/api';
 
@@ -17,6 +17,14 @@ export function BoardsPage() {
   const navigate = useNavigate();
   const boards = useQuery({ queryKey: ['boards'], queryFn: api.boards.list });
   const [open, setOpen] = useState(false);
+  const [params, setParams] = useSearchParams();
+  // "+ Criar → Quadro" na barra lateral abre o modal via ?new=1
+  useEffect(() => {
+    if (params.get('new') === '1') {
+      setOpen(true);
+      setParams({}, { replace: true });
+    }
+  }, [params, setParams]);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [color, setColor] = useState<string | null>('#6366f1');

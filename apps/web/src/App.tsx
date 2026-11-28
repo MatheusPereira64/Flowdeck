@@ -4,6 +4,7 @@ import { Layout } from './components/Layout';
 import { AgendaPage } from './pages/AgendaPage';
 import { BoardPage } from './pages/BoardPage';
 import { BoardsPage } from './pages/BoardsPage';
+import { ChatPage } from './pages/ChatPage';
 import { DrawingsPage } from './pages/DrawingsPage';
 import { PlanTreesPage } from './pages/PlanTreesPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -25,6 +26,8 @@ export function App() {
         <Route path="/drawings/:id" element={<Suspense fallback={loading}><DrawingEditorPage /></Suspense>} />
         <Route path="/plans" element={<PlanTreesPage />} />
         <Route path="/plans/:id" element={<Suspense fallback={loading}><PlanTreeEditorPage /></Suspense>} />
+        <Route path="/chat" element={<ChatPage />} />
+        <Route path="/chat/:id" element={<ChatPage key="chat" />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/boards" replace />} />
       </Route>

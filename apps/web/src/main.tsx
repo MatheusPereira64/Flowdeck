@@ -1,3 +1,6 @@
+// Fontes do Excalidraw servidas localmente (ver scripts/copy-excalidraw-assets.mjs)
+(window as unknown as { EXCALIDRAW_ASSET_PATH: string }).EXCALIDRAW_ASSET_PATH = '/excalidraw-assets/';
+
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

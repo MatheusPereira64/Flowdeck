@@ -1,0 +1,315 @@
+import type { ChatMessage, ToolCallLog } from '@kanban/core/types';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, ArrowUp, Bot, Check, Loader2, Mic, MicOff, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { LogoMark } from '../components/Logo';
+import { api } from '../lib/api';
+import { speak, useSpeechInput } from '../lib/speech';
+
+const TOOL_LABEL: Record<string, string> = {
+  list_boards: 'Consultou os quadros',
+  get_board: 'Leu o quadro',
+  create_board: 'Criou um quadro',
+  update_board: 'Personalizou o quadro',
+  create_column: 'Criou uma coluna',
+  create_card: 'Criou um card',
+  update_card: 'Atualizou um card',
+  toggle_checklist_item: 'Marcou checklist',
+  move_card: 'Moveu um card',
+  complete_card: 'Concluiu um card',
+  delete_card: 'Excluiu um card',
+  search_cards: 'Buscou cards',
+  upcoming_deadlines: 'Consultou prazos',
+  create_label: 'Criou uma etiqueta',
+  recent_activity: 'Consultou o histórico',
+  list_plan_trees: 'Consultou as árvores',
+  get_plan_tree: 'Leu uma árvore',
+  create_plan_tree: 'Criou uma árvore de planos',
+  add_plan_node: 'Adicionou etapa à árvore',
+  update_plan_node: 'Atualizou etapa da árvore',
+  list_drawings: 'Consultou os desenhos',
+  draw_flowchart: 'Desenhou um fluxograma',
+  draw_mindmap: 'Desenhou um mapa mental',
+  draw_shapes: 'Desenhou formas',
+};
+
+const SUGGESTIONS = [
+  'Quais são meus prazos desta semana?',
+  'Crie um quadro "Mudança de casa" com colunas Backlog, Em andamento e Feito',
+  'Monte uma árvore de planos para eu aprender agentes de IA',
+  'Desenhe um fluxograma do meu processo de deploy',
+];
+
+const PREF_KEY = 'flowdeck:chat-prefs';
+function loadPrefs(): { autoSend: boolean; readAloud: boolean } {
+  try {
+    return { autoSend: true, readAloud: false, ...JSON.parse(localStorage.getItem(PREF_KEY) ?? '{}') };
+  } catch {
+    return { autoSend: true, readAloud: false };
+  }
+}
+
+function toolLink(t: ToolCallLog): string | null {
+  const url = /"url":"(\/[^"]+)"/.exec(t.summary)?.[1];
+  if (url) return url;
+  const boardId = /"boardId":"([0-9a-f-]{36})"/.exec(t.summary)?.[1];
+  return boardId ? `/boards/${boardId}` : null;
+}
+function toolDetail(t: ToolCallLog): string {
+  const a = t.args as Record<string, unknown>;
+  const v = a.title ?? a.name ?? a.label ?? a.center ?? a.q ?? a.board ?? a.column;
+  return typeof v === 'string' ? v : '';
+}
+
+export function ChatPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [input, setInput] = useState('');
+  const [prefs, setPrefs] = useState(loadPrefs);
+  const [pending, setPending] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
+    } catch {
+      /* ignore */
+    }
+  }, [prefs]);
+
+  const status = useQuery({ queryKey: ['chat-status'], queryFn: api.chat.status, staleTime: 30_000 });
+  const conversation = useQuery({ queryKey: ['conversation', id], queryFn: () => api.chat.get(id!), enabled: !!id });
+
+  const send = useMutation({
+    mutationFn: async (text: string) => {
+      const convId = id ?? (await api.chat.create()).id;
+      const res = await api.chat.send(convId, text);
+      return { convId, res };
+    },
+    onMutate: (text) => setPending(text),
+    onSuccess: ({ convId, res }) => {
+      if (prefs.readAloud) speak(res.assistantMessage.content);
+      // O agente pode ter mudado qualquer coisa: atualiza tudo
+      qc.invalidateQueries();
+      if (convId !== id) navigate(`/chat/${convId}`, { replace: true });
+    },
+    onSettled: () => setPending(null),
+  });
+
+  const submit = (text: string) => {
+    const t = text.trim();
+    if (!t || send.isPending) return;
+    setInput('');
+    send.mutate(t);
+  };
+
+  const speech = useSpeechInput((text) => {
+    if (prefs.autoSend) submit(text);
+    else setInput((v) => (v ? `${v} ${text}` : text));
+  });
+
+  const remove = useMutation({
+    mutationFn: () => api.chat.remove(id!),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['conversations'] });
+      navigate('/chat');
+    },
+  });
+
+  const messages: ChatMessage[] = id ? (conversation.data?.messages ?? []) : [];
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
+  }, [messages.length, pending]);
+
+  const empty = messages.length === 0 && !pending;
+
+  return (
+    <div className="flex h-full flex-col">
+      <header className="flex items-center gap-3 border-b border-zinc-200 px-6 py-3 dark:border-zinc-800">
+        <Bot className="size-5 text-accent-500" />
+        <h1 className="flex-1 truncate font-semibold">{conversation.data?.title ?? 'Nova conversa'}</h1>
+        {status.data?.configured && (
+          <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-500 dark:bg-zinc-800">
+            {status.data.provider} · {status.data.model}
+          </span>
+        )}
+        {id && (
+          <button onClick={() => confirm('Excluir esta conversa?') && remove.mutate()} className="rounded p-1.5 text-zinc-500 hover:bg-red-500/10 hover:text-red-500" title="Excluir conversa">
+            <Trash2 className="size-4" />
+          </button>
+        )}
+      </header>
+
+      {status.data && !status.data.configured && (
+        <div className="mx-6 mt-4 flex gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-600 dark:text-amber-400">
+          <AlertTriangle className="size-4 shrink-0" />
+          <div>
+            O agente ainda não está configurado: {status.data.reason}. Edite o <code>.env</code> (veja <code>LLM_PROVIDER</code> no <code>.env.example</code>) e reinicie a API.
+          </div>
+        </div>
+      )}
+
+      <div ref={scrollRef} className="scrollbar-thin flex-1 overflow-y-auto">
+        <div className="mx-auto flex max-w-3xl flex-col gap-5 px-6 py-6">
+          {empty && (
+            <div className="flex flex-col items-center gap-4 pt-[10vh] text-center">
+              <LogoMark size={48} />
+              <div>
+                <h2 className="text-xl font-semibold">O que vamos organizar hoje?</h2>
+                <p className="mt-1 text-sm text-zinc-500">Fale ou escreva. Eu crio e movo cards, monto árvores de planos e desenho no canvas.</p>
+              </div>
+              <div className="grid w-full gap-2 sm:grid-cols-2">
+                {SUGGESTIONS.map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => submit(s)}
+                    className="rounded-xl border border-zinc-200 p-3 text-left text-sm hover:border-accent-500/50 hover:bg-accent-500/5 dark:border-zinc-800"
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {messages.map((m) => (
+            <Message key={m.id} message={m} />
+          ))}
+          {pending && (
+            <>
+              <Message message={{ id: 'p', role: 'user', content: pending, toolCalls: [], conversationId: '', createdAt: '' }} />
+              <div className="flex items-center gap-2 text-sm text-zinc-500">
+                <Loader2 className="size-4 animate-spin" /> Pensando e executando...
+              </div>
+            </>
+          )}
+          {send.error && <p className="text-sm text-red-500">{send.error.message}</p>}
+        </div>
+      </div>
+
+      <div className="border-t border-zinc-200 px-6 py-4 dark:border-zinc-800">
+        <div className="mx-auto max-w-3xl">
+          {(speech.listening || speech.error) && (
+            <div className={`mb-2 flex items-center gap-2 rounded-lg px-3 py-2 text-sm ${speech.error ? 'bg-red-500/10 text-red-500' : 'bg-accent-500/10 text-accent-500'}`}>
+              {speech.error ? (
+                <>
+                  <AlertTriangle className="size-4" /> {speech.error}
+                </>
+              ) : (
+                <>
+                  <span className="relative flex size-2.5">
+                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent-500 opacity-75" />
+                    <span className="relative inline-flex size-2.5 rounded-full bg-accent-500" />
+                  </span>
+                  <span className="flex-1 truncate">{speech.interim || 'Ouvindo... fale o que está pensando'}</span>
+                  <button onClick={speech.stop} className="rounded p-0.5 hover:bg-accent-500/20" aria-label="Parar">
+                    <X className="size-4" />
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+          <form
+            className="flex items-end gap-2 rounded-2xl border border-zinc-300 bg-white p-2 focus-within:border-accent-500 dark:border-zinc-700 dark:bg-zinc-900"
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit(input);
+            }}
+          >
+            <textarea
+              rows={1}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  submit(input);
+                }
+              }}
+              placeholder="Descreva o que você está pensando... (Enter envia, Shift+Enter quebra linha)"
+              className="max-h-40 min-h-9 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none [field-sizing:content]"
+            />
+            {speech.supported && (
+              <button
+                type="button"
+                onClick={speech.listening ? speech.stop : speech.start}
+                className={`rounded-full p-2 ${speech.listening ? 'bg-red-500 text-white' : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`}
+                title={speech.listening ? 'Parar de ouvir' : 'Falar'}
+              >
+                {speech.listening ? <MicOff className="size-5" /> : <Mic className="size-5" />}
+              </button>
+            )}
+            <button type="submit" disabled={!input.trim() || send.isPending} className="rounded-full bg-accent-500 p-2 text-white disabled:opacity-40" title="Enviar">
+              <ArrowUp className="size-5" />
+            </button>
+          </form>
+          <div className="mt-2 flex items-center gap-4 text-xs text-zinc-500">
+            {speech.supported ? (
+              <label className="flex items-center gap-1.5">
+                <input type="checkbox" className="accent-accent-500" checked={prefs.autoSend} onChange={(e) => setPrefs((p) => ({ ...p, autoSend: e.target.checked }))} />
+                Enviar ao parar de falar
+              </label>
+            ) : (
+              <span>Ditado por voz disponível no Chrome e no Edge.</span>
+            )}
+            <button className="flex items-center gap-1 hover:text-zinc-800 dark:hover:text-zinc-200" onClick={() => setPrefs((p) => ({ ...p, readAloud: !p.readAloud }))}>
+              {prefs.readAloud ? <Volume2 className="size-3.5" /> : <VolumeX className="size-3.5" />}
+              {prefs.readAloud ? 'Lendo respostas em voz alta' : 'Ler respostas em voz alta'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Message({ message }: { message: ChatMessage }) {
+  if (message.role === 'user') {
+    return (
+      <div className="flex justify-end">
+        <div className="max-w-[80%] rounded-2xl rounded-br-sm bg-accent-500 px-4 py-2 text-sm whitespace-pre-wrap text-white">{message.content}</div>
+      </div>
+    );
+  }
+  return (
+    <div className="flex gap-3">
+      <div className="mt-0.5 shrink-0">
+        <LogoMark size={26} />
+      </div>
+      <div className="min-w-0 flex-1 space-y-2">
+        {message.toolCalls.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {message.toolCalls.map((t, i) => {
+              const link = t.ok ? toolLink(t) : null;
+              const detail = toolDetail(t);
+              const chip = (
+                <span
+                  className={`inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${
+                    t.ok ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'border-red-500/30 bg-red-500/10 text-red-500'
+                  }`}
+                  title={t.ok ? t.summary : `Falhou: ${t.summary}`}
+                >
+                  {t.ok ? <Check className="size-3" /> : <X className="size-3" />}
+                  <span className="truncate">
+                    {TOOL_LABEL[t.name] ?? t.name}
+                    {detail && `: ${detail}`}
+                  </span>
+                </span>
+              );
+              return link ? (
+                <Link key={i} to={link} className="hover:opacity-80">
+                  {chip}
+                </Link>
+              ) : (
+                <span key={i}>{chip}</span>
+              );
+            })}
+          </div>
+        )}
+        <div className="text-sm leading-relaxed whitespace-pre-wrap">{message.content}</div>
+      </div>
+    </div>
+  );
+}

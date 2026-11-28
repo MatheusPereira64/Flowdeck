@@ -2,11 +2,15 @@
 
 Kanban **local** para organizar rotina, projetos e deveres pessoais, feito para ser operado **por você e pelos seus agentes de IA**.
 
-- **Quadros** com colunas e cards arrastáveis, prazos, prioridade, etiquetas, checklist, cores e limite WIP
+- **Quadros** com colunas (status) e cards arrastáveis, prazos, prioridade, etiquetas, checklist, capa colorida e limite WIP
+- **3 visualizações por quadro**: Quadro (Kanban), **Lista** (tabela agrupada por status com edição inline) e **Calendário** (cronograma mensal: arraste para reagendar)
+- **Estilo Trello**: fundo por quadro (gradientes, cores ou imagem), capa nos cards e etiquetas coloridas
+- **Chat com agente** (com **voz**): descreva o que está pensando e o agente cria/move cards, monta árvores de planos e desenha no canvas
+- **Aparência**: tema claro/escuro/sistema, cor de destaque, densidade e fundo padrão
 - **Agenda** com os prazos de todos os quadros (atrasados, hoje, próximos dias)
 - **Desenhos**: quadro branco com [Excalidraw](https://github.com/excalidraw/excalidraw) e salvamento automático
 - **Árvores de planos**: mapas de objetivos → etapas ([React Flow](https://reactflow.dev)), com status, notas, layout automático e vínculo com cards
-- **Servidor MCP** com 19 ferramentas, para Claude Desktop, Claude Code e outros clientes MCP consultarem e alterarem o Kanban
+- **Servidor MCP** com 24 ferramentas, para Claude Desktop, Claude Code e outros clientes MCP consultarem e alterarem o Kanban
 - **API REST** documentada em Swagger
 - **Histórico** de ações, separando o que você fez do que cada agente fez
 
@@ -29,7 +33,7 @@ packages/
   core/  → schema, migrations, validação e serviços (usado pela API e pelo MCP)
 ```
 
-A API e o MCP usam **a mesma camada de serviços** (`packages/core`), então as regras de negócio (posição dos cards, conclusão automática, validação, histórico) valem igualmente para você e para os agentes.
+A API, o MCP e o Chat usam **a mesma camada de serviços e as mesmas ferramentas de agente** (`packages/core`), então as regras de negócio (posição dos cards, conclusão automática, validação, histórico) valem igualmente para você e para os agentes.
 
 ## Requisitos
 
@@ -92,16 +96,16 @@ claude mcp add flowdeck -e KANBAN_AGENT_NAME=claude-code -- node "F:\Kanban Loca
 
 ### Ferramentas
 
-| Quadros | Cards | Árvores de planos |
-| --- | --- | --- |
-| `list_boards` | `create_card` | `list_plan_trees` |
-| `get_board` | `update_card` | `get_plan_tree` |
-| `create_board` | `move_card` | `create_plan_tree` |
-| `create_column` | `complete_card` | `add_plan_node` |
-| `create_label` | `toggle_checklist_item` | `update_plan_node` |
-| `recent_activity` | `delete_card` | |
-| | `search_cards` | |
-| | `upcoming_deadlines` | |
+| Quadros | Cards | Árvores de planos | Desenhos |
+| --- | --- | --- | --- |
+| `list_boards` | `create_card` | `list_plan_trees` | `list_drawings` |
+| `get_board` | `update_card` | `get_plan_tree` | `draw_flowchart` |
+| `create_board` | `move_card` | `create_plan_tree` (com `outline`) | `draw_mindmap` |
+| `update_board` (cor/fundo) | `complete_card` | `add_plan_node` | `draw_shapes` |
+| `create_column` | `toggle_checklist_item` | `update_plan_node` | |
+| `create_label` | `delete_card` | | |
+| `recent_activity` | `search_cards` | | |
+| | `upcoming_deadlines` | | |
 
 Quadros e colunas podem ser referenciados **por nome**, sem diferenciar maiúsculas de minúsculas (ex.: `board: "rotina pessoal"`, `column: "Fazendo"`), o que facilita para os agentes.
 
@@ -109,6 +113,31 @@ Exemplos do que pedir ao agente:
 - "Quais são meus prazos desta semana?"
 - "Crie um card 'Renovar CNH' no quadro Rotina pessoal com prazo dia 15, prioridade alta"
 - "Monte uma árvore de planos para eu aprender agentes de IA, com 3 etapas e subetapas"
+
+## Chat com agente (texto e voz)
+
+A aba **Chat** conversa com um LLM que usa as mesmas ferramentas do MCP. Configure no `.env` (veja o `.env.example`) e reinicie a API:
+
+**Opção A — Anthropic (mais confiável para encadear ações)**
+```env
+LLM_PROVIDER=anthropic
+ANTHROPIC_API_KEY=sk-ant-...
+ANTHROPIC_MODEL=claude-sonnet-5-5
+```
+
+**Opção B — Ollama local (grátis, offline)**
+1. Instale em https://ollama.com e baixe um modelo com suporte a ferramentas: `ollama pull qwen2.5:7b`
+2. No `.env`:
+```env
+LLM_PROVIDER=ollama
+OLLAMA_MODEL=qwen2.5:7b
+```
+
+O cabeçalho do chat mostra o provedor ativo; se algo estiver faltando, aparece um aviso com o motivo.
+
+**Voz**: clique no microfone e fale. O ditado usa a Web Speech API do **Chrome/Edge** (pt-BR); com "Enviar ao parar de falar" ligado, a mensagem vai sozinha. "Ler respostas em voz alta" usa a síntese de voz do navegador.
+
+Cada ação do agente aparece como um chip na resposta (clique para abrir o card/árvore/desenho) e fica registrada no histórico do quadro como `agent:chat`.
 
 ## API REST
 
@@ -132,8 +161,10 @@ curl -X POST http://localhost:3333/api/cards/<id>/move \
 
 ## Roadmap
 
-- [ ] Comando por voz: Web Speech API → LLM com tool use → mesmas ferramentas do MCP
-- [ ] Ferramenta `draw_on_canvas` para o agente desenhar formas e fluxogramas no Excalidraw
+- [x] Comando por voz e chat com agente (Anthropic / Ollama / OpenAI)
+- [x] Ferramentas de desenho para o agente (fluxograma, mapa mental, formas)
+- [ ] Respostas do agente em streaming (SSE)
+- [ ] Ditado offline com Whisper local
 - [ ] Atualização em tempo real via SSE (hoje a interface consulta a cada 5 s)
 - [ ] Cards recorrentes (rotinas diárias/semanais)
 - [ ] Testes automatizados (Vitest) e CI

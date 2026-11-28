@@ -20,6 +20,7 @@ export function DrawingEditorPage() {
   const drawing = useQuery({ queryKey: ['drawing', id], queryFn: () => api.drawings.get(id), staleTime: Infinity, gcTime: 0 });
   const [state, setState] = useState<SaveState>('saved');
   const lastVersion = useRef<number | null>(null);
+  const fitted = useRef(false);
 
   const { debounced: save } = useDebouncedCallback((scene: Record<string, unknown>) => {
     setState('saving');
@@ -74,7 +75,19 @@ export function DrawingEditorPage() {
         </span>
       </div>
       <div className="min-h-0 flex-1">
-        <Excalidraw key={id} initialData={initialData} onChange={onChange} theme={theme} langCode="pt-BR" />
+        <Excalidraw
+          key={id}
+          initialData={initialData}
+          onChange={onChange}
+          theme={theme}
+          langCode="pt-BR"
+          excalidrawAPI={(xapi) => {
+            // Enquadra todo o conteúdo ao abrir (útil para desenhos criados pelo agente)
+            if (fitted.current || !(scene.elements ?? []).length) return;
+            fitted.current = true;
+            setTimeout(() => xapi.scrollToContent(undefined, { fitToViewport: true, viewportZoomFactor: 0.85, animate: false }), 80);
+          }}
+        />
       </div>
     </div>
   );

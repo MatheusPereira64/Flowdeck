@@ -20,11 +20,21 @@ export const createBoardSchema = z.object({
   description: z.string().max(5000).optional(),
   color: hexColor.optional(),
   icon: z.string().max(40).optional(),
+  background: z
+    .string()
+    .max(2000)
+    .refine((v) => v === '' || /^#[0-9a-fA-F]{6}$/.test(v) || /^grad:[a-z-]+$/.test(v) || /^https?:\/\//.test(v), 'fundo inválido')
+    .optional(),
   /** Colunas iniciais; padrão: A fazer / Fazendo / Concluído */
   columns: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
 });
 export const updateBoardSchema = z.object({
   name: z.string().trim().min(1).max(120).optional(),
+  background: z
+    .string()
+    .max(2000)
+    .refine((v) => v === '' || /^#[0-9a-fA-F]{6}$/.test(v) || /^grad:[a-z-]+$/.test(v) || /^https?:\/\//.test(v), 'fundo inválido')
+    .optional(),
   description: z.string().max(5000).optional(),
   color: hexColor.optional(),
   icon: z.string().max(40).optional(),
@@ -146,3 +156,10 @@ export type CreateDrawingInput = z.input<typeof createDrawingSchema>;
 export type UpdateDrawingInput = z.input<typeof updateDrawingSchema>;
 export type CreatePlanTreeInput = z.input<typeof createPlanTreeSchema>;
 export type UpdatePlanTreeInput = z.input<typeof updatePlanTreeSchema>;
+
+export const createConversationSchema = z.object({ title: z.string().trim().min(1).max(200).optional() });
+export const updateConversationSchema = z.object({ title: z.string().trim().min(1).max(200) });
+export const sendMessageSchema = z.object({
+  content: z.string().trim().min(1).max(8000),
+  timezone: z.string().max(64).optional(),
+});

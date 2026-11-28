@@ -190,7 +190,7 @@ export function KanbanView({ board, labels, cardFilter, onOpenCard, onEditColumn
             if (newColumn.trim()) addColumn.mutate(newColumn.trim());
           }}
         >
-          <div className="flex gap-1.5 rounded-xl bg-zinc-100/60 p-2 dark:bg-zinc-900/30">
+          <div className="flex gap-1.5 rounded-xl bg-white/50 p-2 backdrop-blur-sm dark:bg-zinc-950/50">
             <input className={inputClass} placeholder="Nova coluna (ex.: Em revisão)" value={newColumn} onChange={(e) => setNewColumn(e.target.value)} />
             <Button type="submit" aria-label="Adicionar coluna">
               <Plus className="size-4" />

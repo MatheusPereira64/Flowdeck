@@ -11,6 +11,7 @@ import { CalendarView } from '../components/views/CalendarView';
 import { KanbanView } from '../components/views/KanbanView';
 import { ListView } from '../components/views/ListView';
 import { api } from '../lib/api';
+import { backgroundCss } from '../lib/backgrounds';
 import { PRIORITY_META } from '../lib/format';
 
 const VIEWS = [
@@ -101,7 +102,10 @@ export function BoardPage() {
         ))}
       </nav>
 
-      <div className="board-bg min-h-0 flex-1" style={{ ['--board-color' as string]: b.color }}>
+      <div
+        className={`min-h-0 flex-1 ${backgroundCss(b.background) ? '' : 'board-bg'}`}
+        style={{ ['--board-color' as string]: b.color, background: backgroundCss(b.background) ?? undefined }}
+      >
         {view === 'board' && (
           <KanbanView
             board={b}

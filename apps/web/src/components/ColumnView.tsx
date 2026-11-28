@@ -41,7 +41,7 @@ export function ColumnView({ column, labels, onAddCard, onOpenCard, onEditColumn
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`flex max-h-full w-72 shrink-0 flex-col rounded-xl bg-zinc-100 dark:bg-zinc-900/60 ${isDragging ? 'opacity-40' : ''}`}
+      className={`flex max-h-full w-72 shrink-0 flex-col rounded-xl bg-zinc-100/90 shadow-sm backdrop-blur-sm dark:bg-zinc-950/80 ${isDragging ? 'opacity-40' : ''}`}
     >
       <div className="flex items-center gap-1.5 px-2 pt-2 pb-1">
         <button {...attributes} {...listeners} className="cursor-grab rounded p-0.5 text-zinc-400 hover:text-zinc-600 active:cursor-grabbing" aria-label="Arrastar coluna">

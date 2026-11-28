@@ -6,6 +6,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
 import { boardRoutes } from './routes/boards.js';
 import { cardRoutes } from './routes/cards.js';
+import { chatRoutes } from './routes/chat.js';
 import { drawingRoutes } from './routes/drawings.js';
 import { planTreeRoutes } from './routes/planTrees.js';
 
@@ -41,7 +42,7 @@ export async function buildApp(opts: { db?: Db; webOrigin?: string; logger?: boo
   await app.register(swagger, {
     openapi: {
       info: { title: 'Kanban Local API', version: '0.1.0', description: 'API dos quadros, desenhos e árvores de planos' },
-      tags: [{ name: 'boards' }, { name: 'columns' }, { name: 'cards' }, { name: 'labels' }, { name: 'drawings' }, { name: 'plan-trees' }],
+      tags: [{ name: 'boards' }, { name: 'columns' }, { name: 'cards' }, { name: 'labels' }, { name: 'drawings' }, { name: 'plan-trees' }, { name: 'chat' }],
     },
   });
   await app.register(swaggerUi, { routePrefix: '/docs' });
@@ -67,6 +68,7 @@ export async function buildApp(opts: { db?: Db; webOrigin?: string; logger?: boo
   await app.register(cardRoutes, { prefix: '/api' });
   await app.register(drawingRoutes, { prefix: '/api' });
   await app.register(planTreeRoutes, { prefix: '/api' });
+  await app.register(chatRoutes, { prefix: '/api' });
 
   return app;
 }

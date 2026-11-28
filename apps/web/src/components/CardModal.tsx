@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Archive, Plus, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, type CardPatch } from '../lib/api';
-import { fromLocalInput, PRIORITY_META, toLocalInput, uid } from '../lib/format';
+import { fromLocalInput, PRIORITY_META, SWATCHES, toLocalInput, uid } from '../lib/format';
 import { Button, ColorPicker, inputClass, Modal } from './ui';
 
 type Props = { card: Card | null; board: BoardDetail; onClose: () => void };
@@ -36,7 +36,7 @@ export function CardModal({ card, board, onClose }: Props) {
     },
   });
   const addLabel = useMutation({
-    mutationFn: (name: string) => api.labels.create(board.id, { name }),
+    mutationFn: (name: string) => api.labels.create(board.id, { name, color: SWATCHES[board.labels.length % SWATCHES.length] }),
     onSuccess: (label) => {
       setForm((f) => (f ? { ...f, labelIds: [...f.labelIds, label.id] } : f));
       setNewLabel('');
@@ -174,7 +174,7 @@ export function CardModal({ card, board, onClose }: Props) {
                     key={l.id}
                     type="button"
                     onClick={() => set('labelIds', active ? form.labelIds.filter((x) => x !== l.id) : [...form.labelIds, l.id])}
-                    className={`rounded px-2 py-0.5 text-xs font-medium text-white transition ${active ? '' : 'opacity-35 hover:opacity-70'}`}
+                    className={`rounded-sm px-2 py-0.5 text-xs font-semibold text-white transition ${active ? '' : 'opacity-35 hover:opacity-70'}`}
                     style={{ background: l.color }}
                   >
                     {l.name}
@@ -193,7 +193,7 @@ export function CardModal({ card, board, onClose }: Props) {
             </form>
           </div>
           <div className="space-y-1">
-            <span className="font-medium">Cor do card</span>
+            <span className="font-medium">Capa</span>
             <ColorPicker allowNone value={form.color} onChange={(c) => set('color', c)} />
           </div>
           <div className="flex flex-col gap-1 border-t border-zinc-200 pt-3 dark:border-zinc-800">
