@@ -28,7 +28,8 @@ export type Agent = Jsonify<InferSelectModel<typeof s.agents>>;
 export type { LlmProviderId } from './schema.js';
 export type ChatConversation = Jsonify<InferSelectModel<typeof s.chatConversations>>;
 export type ChatMessage = Jsonify<InferSelectModel<typeof s.chatMessages>>;
-export type { ToolCallLog } from './schema.js';
+export type { ActionStatus, ConfirmMode, ToolCallLog } from './schema.js';
+export type PendingAction = Jsonify<InferSelectModel<typeof s.pendingActions>>;
 export type Activity = Jsonify<InferSelectModel<typeof s.activity>>;
 
 export type BoardDetail = Board & {

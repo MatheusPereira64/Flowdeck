@@ -1,6 +1,6 @@
-import type { Agent, ChatMessage, ToolCallLog } from '@kanban/core/types';
+import type { Agent, ChatMessage, PendingAction, ToolCallLog } from '@kanban/core/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowUp, Check, Loader2, Mic, MicOff, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { AlertTriangle, ArrowUp, Check, ShieldQuestion, Loader2, Mic, MicOff, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { LogoMark } from '../components/Logo';
@@ -91,6 +91,8 @@ export function ChatPage() {
 
   const conversation = useQuery({ queryKey: ['conversation', id], queryFn: () => api.chat.get(id!), enabled: !!id });
   const agents = useQuery({ queryKey: ['agents'], queryFn: api.agents.list });
+  const actions = useQuery({ queryKey: ['conversation-actions', id], queryFn: () => api.chat.actions(id!), enabled: !!id });
+  const actionsById = new Map(actions.data?.map((a) => [a.id, a]));
   // Agente escolhido para uma conversa nova (antes de existir no banco)
   const [draftAgentId, setDraftAgentId] = useState<string | null>(null);
   const defaultAgent = agents.data?.find((a) => a.isDefault) ?? agents.data?.[0];
@@ -114,7 +116,7 @@ export function ChatPage() {
         setLive((l) => {
           if (e.type === 'text') return { ...l, text: l.text + e.delta };
           if (e.type === 'tool_start') return { ...l, tools: [...l.tools, { id: e.id, name: e.name, args: e.args, ok: true, summary: '', running: true }] };
-          return { ...l, tools: l.tools.map((t) => (t.id === e.id ? { ...t, ok: e.ok, summary: e.summary, running: false } : t)) };
+          return { ...l, tools: l.tools.map((t) => (t.id === e.id ? { ...t, ok: e.ok, summary: e.summary, running: false, actionId: e.actionId } : t)) };
         }),
       );
       return { convId, res };
@@ -238,7 +240,7 @@ export function ChatPage() {
           )}
 
           {messages.map((m) => (
-            <Message key={m.id} message={m} agent={agent} />
+            <Message key={m.id} message={m} agent={agent} actions={actionsById} conversationId={id} />
           ))}
           {pending && (
             <>
@@ -336,7 +338,19 @@ export function ChatPage() {
   );
 }
 
-function Message({ message, agent, live }: { message: ChatMessage & { toolCalls: (ToolCallLog & { running?: boolean })[] }; agent?: Agent; live?: boolean }) {
+function Message({
+  message,
+  agent,
+  live,
+  actions,
+  conversationId,
+}: {
+  message: ChatMessage & { toolCalls: (ToolCallLog & { running?: boolean })[] };
+  agent?: Agent;
+  live?: boolean;
+  actions?: Map<string, PendingAction>;
+  conversationId?: string;
+}) {
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
@@ -359,6 +373,7 @@ function Message({ message, agent, live }: { message: ChatMessage & { toolCalls:
         {message.toolCalls.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {message.toolCalls.map((t, i) => {
+              if (t.actionId && !live) return null;
               const link = t.ok ? toolLink(t) : null;
               const detail = toolDetail(t);
               const chip = (
@@ -385,9 +400,89 @@ function Message({ message, agent, live }: { message: ChatMessage & { toolCalls:
             })}
           </div>
         )}
+        {!live &&
+          message.toolCalls
+            .filter((t) => t.actionId)
+            .map((t) => <ActionCard key={t.actionId} call={t} action={actions?.get(t.actionId!)} conversationId={conversationId} />)}
         <div className="text-sm leading-relaxed whitespace-pre-wrap">
           {message.content}
           {live && <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-accent-500 align-text-bottom" />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Ação proposta pelo agente que precisa da sua confirmação. */
+function ActionCard({ call, action, conversationId }: { call: ToolCallLog; action?: PendingAction; conversationId?: string }) {
+  const qc = useQueryClient();
+  const resolve = useMutation({
+    mutationFn: (decision: 'confirm' | 'reject') => api.chat.resolveAction(call.actionId!, decision),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['conversation-actions', conversationId] });
+      qc.invalidateQueries({ queryKey: ['conversation', conversationId] });
+      qc.invalidateQueries({ queryKey: ['board'] });
+      qc.invalidateQueries({ queryKey: ['today'] });
+    },
+  });
+  // Rótulos no infinitivo ("Excluir card"), vindos do catálogo de ferramentas
+  const catalog = useQuery({ queryKey: ['agent-tools'], queryFn: api.agents.tools, staleTime: Infinity });
+  const label = catalog.data?.find((t) => t.name === call.name)?.label ?? TOOL_LABEL[call.name] ?? call.name;
+  const status = action?.status ?? 'pending';
+  const detail = toolDetail(call);
+  const args = Object.entries(call.args)
+    .filter(([k, v]) => !/id$/i.test(k) && (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean'))
+    .slice(0, 4);
+  const tone =
+    status === 'pending'
+      ? 'border-amber-500/40 bg-amber-500/10'
+      : status === 'confirmed'
+        ? 'border-emerald-500/30 bg-emerald-500/5'
+        : status === 'failed'
+          ? 'border-red-500/30 bg-red-500/5'
+          : 'border-zinc-300 bg-zinc-100/50 opacity-70 dark:border-zinc-700 dark:bg-zinc-800/30';
+  return (
+    <div className={`rounded-xl border p-3 text-sm ${tone}`}>
+      <div className="flex items-start gap-2">
+        <ShieldQuestion className={`mt-0.5 size-4 shrink-0 ${status === 'pending' ? 'text-amber-500' : 'text-zinc-400'}`} />
+        <div className="min-w-0 flex-1">
+          <div className="font-medium">
+            {label}
+            {detail && `: ${detail}`}
+          </div>
+          {args.length > 0 && (
+            <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-zinc-500">
+              {args.map(([k, v]) => (
+                <span key={k}>
+                  {k}: <span className="text-zinc-700 dark:text-zinc-300">{String(v)}</span>
+                </span>
+              ))}
+            </div>
+          )}
+          {status === 'pending' ? (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="text-xs text-amber-600 dark:text-amber-400">O agente quer fazer isso. Confirma?</span>
+              <button
+                onClick={() => resolve.mutate('confirm')}
+                disabled={resolve.isPending}
+                className="rounded-md bg-accent-500 px-3 py-1 text-xs font-medium text-white hover:bg-accent-600 disabled:opacity-50"
+              >
+                Confirmar
+              </button>
+              <button
+                onClick={() => resolve.mutate('reject')}
+                disabled={resolve.isPending}
+                className="rounded-md border border-zinc-300 px-3 py-1 text-xs hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-600 dark:hover:bg-zinc-800"
+              >
+                Cancelar
+              </button>
+            </div>
+          ) : (
+            <div className="mt-1 text-xs text-zinc-500">
+              {status === 'confirmed' ? '✅ Confirmado e executado' : status === 'rejected' ? '❌ Cancelado por você' : `⚠️ Falhou: ${action?.result ?? ''}`}
+            </div>
+          )}
+          {resolve.error && <p className="mt-1 text-xs text-red-500">{resolve.error.message}</p>}
         </div>
       </div>
     </div>

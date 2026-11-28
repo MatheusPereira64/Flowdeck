@@ -196,6 +196,7 @@ export const agentInputSchema = z.object({
   instructions: z.string().max(8000).optional(),
   tools: z.array(z.string().max(60)).max(100).optional(),
   isDefault: z.boolean().optional(),
+  confirmMode: z.enum(['destructive', 'writes', 'never']).optional(),
 });
 export const agentUpdateSchema = agentInputSchema.partial();
 export const sendMessageSchema = z.object({

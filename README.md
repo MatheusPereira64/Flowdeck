@@ -47,7 +47,7 @@ Fale ou escreva o que está pensando e o agente cria cards, organiza prazos, mon
 | ☀️ **Meu dia** | Atrasados, hoje, em andamento e próximos 7 dias de todos os quadros, com concluir/adiar em um clique, "Planejar meu dia com o agente" e **lembretes** (aviso antes do prazo e resumo diário). |
 | 🗂️ **Quadros** | Kanban com arrastar e soltar (colunas e cards), **Lista** com edição inline e **Calendário** para reagendar arrastando. Fundo por quadro, capas, etiquetas, prioridades, prazos, checklist e limite WIP. |
 | 🃏 **Card completo** | Status, concluir, etiquetas, datas, **repetição** (diária, dias úteis, semanal, mensal), descrição em Markdown, checklist, comentários e histórico. Mover/copiar entre quadros, templates e link compartilhável. |
-| 🤖 **Agentes de IA** | Chat com **voz** (pt-BR). **Rotinas agendadas** (ex.: revisão semanal toda sexta, salva em Documentos). Perfis de agente com personalidade, modelo e **permissões por ferramenta**. Conexões Anthropic, Ollama (local) ou OpenAI configuradas pela interface. |
+| 🤖 **Agentes de IA** | Chat com **voz** (pt-BR). **Rotinas agendadas** (ex.: revisão semanal toda sexta, salva em Documentos), respostas em **streaming** e **confirmação** antes de ações sensíveis. Perfis de agente com personalidade, modelo e **permissões por ferramenta**. Conexões Anthropic, Ollama (local) ou OpenAI configuradas pela interface. |
 | 📄 **Documentos** | Projetos, esboços e notas em Markdown com pré-visualização, tags, fixar e vínculo com quadros. |
 | 🌳 **Árvores de planos** | Objetivos → etapas com status, notas, layout automático e vínculo com cards. |
 | ✏️ **Desenhos** | Quadro branco com Excalidraw, salvo automaticamente — e o agente também desenha (fluxogramas, mapas mentais, formas). |

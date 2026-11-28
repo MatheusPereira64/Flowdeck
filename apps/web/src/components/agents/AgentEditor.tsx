@@ -61,6 +61,7 @@ export function AgentEditor({ agent, template, open, onClose }: Props) {
             instructions: agent.instructions,
             tools: agent.tools,
             isDefault: agent.isDefault,
+            confirmMode: agent.confirmMode,
           }
         : { name: '', emoji: '🤖', color: '#6366f1', instructions: '', tools: [], provider: null, model: null, ...template },
     );
@@ -148,6 +149,14 @@ export function AgentEditor({ agent, template, open, onClose }: Props) {
               onChange={(e) => set('instructions', e.target.value)}
               placeholder={'Ex.: Responda sempre em tópicos curtos. Quando eu falar de estudos, crie cards no quadro "Estudos" com prazo para sexta.'}
             />
+          </label>
+          <label className="block space-y-1">
+            <span className="font-medium">Pedir minha confirmação antes de</span>
+            <select className={inputClass} value={form.confirmMode ?? 'destructive'} onChange={(e) => set('confirmMode', e.target.value as AgentInput['confirmMode'])}>
+              <option value="destructive">Ações destrutivas, como excluir (recomendado)</option>
+              <option value="writes">Qualquer alteração (criar, mover, editar...)</option>
+              <option value="never">Nunca — o agente age direto</option>
+            </select>
           </label>
           <label className="flex items-center gap-2">
             <input type="checkbox" className="size-4 accent-accent-500" checked={!!form.isDefault} onChange={(e) => set('isDefault', e.target.checked)} />

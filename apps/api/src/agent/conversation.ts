@@ -70,6 +70,7 @@ export async function runConversationTurn(
       { db, actor },
       agent.tools,
       opts.onEvent,
+      { mode: agent.confirmMode, conversationId },
     );
     const assistantMessage = await addChatMessage(db, conversationId, { role: 'assistant', content: result.text, toolCalls: result.toolCalls });
     return { userMessage, assistantMessage, ok: true as const };

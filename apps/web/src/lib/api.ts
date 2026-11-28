@@ -4,6 +4,7 @@ import type {
   AgentRoutine,
   RoutineSchedule,
   LlmProviderId,
+  PendingAction,
   Board,
   BoardDetail,
   Card,
@@ -69,10 +70,10 @@ export type RoutineTemplate = { key: string; name: string; prompt: string; sched
 export type StreamEvent =
   | { type: 'text'; delta: string }
   | { type: 'tool_start'; id: string; name: string; args: Record<string, unknown> }
-  | { type: 'tool_end'; id: string; name: string; ok: boolean; summary: string };
+  | { type: 'tool_end'; id: string; name: string; ok: boolean; summary: string; actionId?: string };
 export type CardTemplate = { id: string; name: string; title: string; description: string; priority: Card['priority']; color: string | null; checklist: Card['checklist']; createdAt: string };
 export type ToolInfo = { name: string; description: string; label: string; group: string; destructive?: boolean };
-export type AgentInput = Partial<Pick<Agent, 'description' | 'color' | 'emoji' | 'provider' | 'model' | 'instructions' | 'tools' | 'isDefault'>> & { name: string };
+export type AgentInput = Partial<Pick<Agent, 'description' | 'color' | 'emoji' | 'provider' | 'model' | 'instructions' | 'tools' | 'isDefault' | 'confirmMode'>> & { name: string };
 type KeyView = { hasKey: boolean; keyPreview: string | null; keySource: 'app' | 'env' | null };
 export type LlmSettingsView = {
   defaultProvider: LlmProviderId;
@@ -206,6 +207,8 @@ export const api = {
     create: (agentId?: string | null) => post<ChatConversation>('/chat/conversations', agentId ? { agentId } : {}),
     update: (id: string, c: { title?: string; agentId?: string | null }) => patch<ChatConversation>(`/chat/conversations/${id}`, c),
     remove: (id: string) => del(`/chat/conversations/${id}`),
+    actions: (id: string) => get<PendingAction[]>(`/chat/conversations/${id}/actions`),
+    resolveAction: (actionId: string, decision: 'confirm' | 'reject') => post<PendingAction>(`/chat/actions/${actionId}/${decision}`),
     /** Streaming (SSE): chama onEvent com text/tool_start/tool_end e resolve com as mensagens salvas. */
     stream: async (id: string, content: string, onEvent: (e: StreamEvent) => void) => {
       const res = await fetch(`/api/chat/conversations/${id}/stream`, {

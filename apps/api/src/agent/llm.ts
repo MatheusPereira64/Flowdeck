@@ -1,4 +1,14 @@
-import { agentToolMap, agentTools, toolJsonSchema, type AgentTool, type ToolCallLog, type ToolContext } from '@kanban/core';
+import {
+  agentToolMap,
+  agentTools,
+  createPendingAction,
+  needsConfirmation,
+  toolJsonSchema,
+  type AgentTool,
+  type ConfirmMode,
+  type ToolCallLog,
+  type ToolContext,
+} from '@kanban/core';
 
 import type { LlmConfig } from './config.js';
 
@@ -7,7 +17,9 @@ export type HistoryMessage = { role: 'user' | 'assistant'; content: string };
 export type AgentEvent =
   | { type: 'text'; delta: string }
   | { type: 'tool_start'; id: string; name: string; args: Record<string, unknown> }
-  | { type: 'tool_end'; id: string; name: string; ok: boolean; summary: string };
+  | { type: 'tool_end'; id: string; name: string; ok: boolean; summary: string; actionId?: string };
+/** Política de confirmação: ações sensíveis viram pendentes em vez de executar. */
+export type ConfirmPolicy = { mode: ConfirmMode; conversationId: string };
 export type AgentResult = { text: string; toolCalls: ToolCallLog[] };
 
 const MAX_STEPS = 12;
@@ -114,8 +126,21 @@ async function runTool(
   log: ToolCallLog[],
   allowed: Set<string>,
   emit?: Emit,
+  policy?: ConfirmPolicy,
 ) {
   emit?.({ type: 'tool_start', id, name, args });
+  if (policy && allowed.has(name) && needsConfirmation(name, policy.mode)) {
+    const action = await createPendingAction(ctx.db, { conversationId: policy.conversationId, tool: name, args, actor: ctx.actor });
+    const summary = 'aguardando sua confirmação';
+    log.push({ name, args, ok: true, summary, actionId: action.id });
+    emit?.({ type: 'tool_end', id, name, ok: true, summary, actionId: action.id });
+    return {
+      ok: true,
+      content:
+        'AÇÃO NÃO EXECUTADA AINDA: ela exige confirmação do usuário, que verá os botões Confirmar/Cancelar no app. ' +
+        'Explique em uma frase o que será feito quando ele confirmar; não repita a chamada.',
+    };
+  }
   const r = await execTool(name, args, ctx, log, allowed);
   const last = log.at(-1)!;
   emit?.({ type: 'tool_end', id, name, ok: r.ok, summary: last.summary });
@@ -135,6 +160,7 @@ async function runAnthropic(
   ctx: ToolContext,
   toolset: AgentTool[],
   emit?: Emit,
+  policy?: ConfirmPolicy,
 ): Promise<AgentResult> {
   const allowed = new Set(toolset.map((t) => t.name));
   const tools = toolset.map((t) => ({ name: t.name, description: t.description, input_schema: toolJsonSchema(t) }));
@@ -197,7 +223,7 @@ async function runAnthropic(
     messages.push({ role: 'assistant', content });
     const results: AnthropicBlock[] = [];
     for (const u of uses) {
-      const r = await runTool(u.id, u.name, u.input, ctx, log, allowed, emit);
+      const r = await runTool(u.id, u.name, u.input, ctx, log, allowed, emit, policy);
       results.push({ type: 'tool_result', tool_use_id: u.id, content: r.content, is_error: !r.ok });
     }
     messages.push({ role: 'user', content: results });
@@ -216,6 +242,7 @@ async function runOpenAi(
   ctx: ToolContext,
   toolset: AgentTool[],
   emit?: Emit,
+  policy?: ConfirmPolicy,
 ): Promise<AgentResult> {
   const allowed = new Set(toolset.map((t) => t.name));
   const tools = toolset.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: toolJsonSchema(t) } }));
@@ -266,7 +293,7 @@ async function runOpenAi(
       } catch {
         /* argumentos inválidos: a validação da ferramenta reporta o erro */
       }
-      const r = await runTool(call.id, call.function.name, args, ctx, log, allowed, emit);
+      const r = await runTool(call.id, call.function.name, args, ctx, log, allowed, emit, policy);
       messages.push({ role: 'tool', tool_call_id: call.id, content: r.content });
     }
   }
@@ -281,9 +308,12 @@ export function runAgent(
   ctx: ToolContext,
   allowedTools: string[] = [],
   onEvent?: Emit,
+  policy?: ConfirmPolicy,
 ) {
   const toolset = allowedTools.length ? agentTools.filter((t) => allowedTools.includes(t.name)) : agentTools;
-  return cfg.provider === 'anthropic' ? runAnthropic(cfg, system, history, ctx, toolset, onEvent) : runOpenAi(cfg, system, history, ctx, toolset, onEvent);
+  return cfg.provider === 'anthropic'
+    ? runAnthropic(cfg, system, history, ctx, toolset, onEvent, policy)
+    : runOpenAi(cfg, system, history, ctx, toolset, onEvent, policy);
 }
 
 export function buildSystemPrompt(timezone: string, agent?: { name: string; instructions: string }) {
@@ -307,6 +337,6 @@ Contexto:
 - Agora: ${local} (fuso ${tz}, UTC${offset || '+00:00'}). Ao definir prazos, use datas ISO com esse offset (ex.: 2026-12-05T18:00:00${offset || '+00:00'}); "amanhã", "sexta" etc. são relativos a agora.
 - Quadros e colunas podem ser referenciados por nome. Se não souber os nomes, chame list_boards/get_board antes.
 - Para estruturar ideias em etapas use create_plan_tree com \`outline\` completo. Para desenhar use draw_flowchart, draw_mindmap ou draw_shapes.
-- Nunca exclua nada sem pedido explícito; prefira arquivar.
+- Nunca exclua nada sem pedido explícito; prefira arquivar. Algumas ações podem exigir confirmação do usuário no app: nesse caso, avise o que será feito ao confirmar.
 - Se o pedido for ambíguo e a escolha errada for difícil de desfazer, pergunte antes. Caso contrário, faça e conte em 1-3 frases o que foi feito (com nomes, não ids).${custom}`;
 }

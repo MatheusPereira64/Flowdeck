@@ -4,6 +4,10 @@ import {
   getConversation,
   listConversations,
   sendMessageSchema,
+  listPendingActions,
+  resolvePendingAction,
+  addChatMessage,
+  TOOL_META,
   updateConversation,
   uuidParam,
 } from '@kanban/core';
@@ -43,6 +47,28 @@ export const chatRoutes: FastifyPluginAsync = async (app) => {
   app.delete('/chat/conversations/:id', opts, async (req, reply) => {
     await deleteConversation(db, uuidParam.parse(req.params).id);
     return reply.status(204).send();
+  });
+
+  app.get('/chat/conversations/:id/actions', opts, async (req) => listPendingActions(db, uuidParam.parse(req.params).id));
+
+  /** Confirma ou recusa uma ação proposta por um agente; registra o resultado na conversa. */
+  app.post('/chat/actions/:id/:decision', opts, async (req) => {
+    const { id, decision } = z.object({ id: z.uuid(), decision: z.enum(['confirm', 'reject']) }).parse(req.params);
+    const action = await resolvePendingAction(db, id, decision);
+    const label = TOOL_META[action.tool]?.label ?? action.tool;
+    const what = typeof action.args.title === 'string' ? ` "${action.args.title}"` : '';
+    const text =
+      action.status === 'rejected'
+        ? `❌ Você cancelou: ${label}${what}.`
+        : action.status === 'failed'
+          ? `⚠️ Você confirmou "${label}", mas falhou: ${action.result}`
+          : `✅ Você confirmou: ${label}${what}. Feito.`;
+    await addChatMessage(db, action.conversationId, {
+      role: 'assistant',
+      content: text,
+      toolCalls: action.status === 'confirmed' ? [{ name: action.tool, args: action.args, ok: true, summary: action.result ?? '' }] : [],
+    });
+    return action;
   });
 
   /**

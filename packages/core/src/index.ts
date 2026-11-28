@@ -19,5 +19,6 @@ export * from './services/comments.js';
 export * from './services/templates.js';
 export * from './services/today.js';
 export * from './services/routines.js';
+export * from './services/actions.js';
 export * from './agent/tools.js';
 export type * from './types.js';

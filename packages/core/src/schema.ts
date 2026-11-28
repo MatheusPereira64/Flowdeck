@@ -192,7 +192,16 @@ export const activity = pgTable(
   (t) => [index('activity_board_idx').on(t.boardId, t.createdAt)],
 );
 
-export type ToolCallLog = { name: string; args: Record<string, unknown>; ok: boolean; summary: string };
+export type ActionStatus = 'pending' | 'confirmed' | 'rejected' | 'failed';
+export type ToolCallLog = {
+  name: string;
+  args: Record<string, unknown>;
+  ok: boolean;
+  summary: string;
+  /** Ação que aguardou confirmação do usuário */
+  actionId?: string;
+};
+export type ConfirmMode = 'destructive' | 'writes' | 'never';
 
 export type LlmProviderId = 'anthropic' | 'ollama' | 'openai';
 
@@ -211,6 +220,8 @@ export const agents = pgTable('agents', {
   /** Ferramentas permitidas; vazio = todas */
   tools: jsonb('tools').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
   isDefault: boolean('is_default').notNull().default(false),
+  /** Quando pedir confirmação antes de agir: só destrutivas, qualquer alteração ou nunca */
+  confirmMode: text('confirm_mode').$type<ConfirmMode>().notNull().default('destructive'),
   ...timestamps,
 });
 
@@ -251,6 +262,24 @@ export const chatConversations = pgTable('chat_conversations', {
   agentId: uuid('agent_id').references(() => agents.id, { onDelete: 'set null' }),
   ...timestamps,
 });
+
+/** Ações propostas por agentes que aguardam confirmação do usuário. */
+export const pendingActions = pgTable(
+  'pending_actions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => chatConversations.id, { onDelete: 'cascade' }),
+    tool: text('tool').notNull(),
+    args: jsonb('args').$type<Record<string, unknown>>().notNull(),
+    actor: text('actor').notNull(),
+    status: text('status').$type<ActionStatus>().notNull().default('pending'),
+    result: text('result'),
+    ...timestamps,
+  },
+  (t) => [index('pending_actions_conv_idx').on(t.conversationId)],
+);
 
 export const chatMessages = pgTable(
   'chat_messages',

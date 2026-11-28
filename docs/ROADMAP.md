@@ -12,6 +12,7 @@ Legenda: ✅ pronto · 🚧 em andamento · ⏳ planejado
 - ✅ Servidor MCP com 31 ferramentas
 - ✅ Aparência personalizável, tutorial e layout responsivo
 - ✅ Etapa 1 (v0.6): cards recorrentes, Meu dia e lembretes
+- ✅ Etapa 2 (v0.7): rotinas agendadas, streaming e confirmação de ações
 
 ## Etapa 1 — Rotina ✅
 
@@ -23,15 +24,15 @@ Objetivo: o Flowdeck lembrar e repetir as coisas por você.
 | Visão "Meu dia" | Atrasados, hoje, em andamento e próximos dias de **todos** os quadros, com ações rápidas (concluir, adiar para amanhã) e "planejar meu dia com o agente". | ✅ |
 | Lembretes | Notificações do navegador para prazos (no horário e com antecedência configurável) e um resumo diário. | ✅ |
 
-## Etapa 2 — Agentes proativos 🚧
+## Etapa 2 — Agentes proativos ✅
 
 | Item | Descrição |
 | --- | --- |
 | Rotinas de agente agendadas ✅ | Ex.: "Revisão semanal" toda sexta: resume o que avançou, aponta cards parados e sugere prioridades num documento. Modelos: Revisão semanal, Plano do dia, Faxina de atrasados. |
 | Streaming ✅ | Resposta e ações aparecendo em tempo real no chat (SSE), para Anthropic e provedores compatíveis com OpenAI. |
-| Confirmação de ações sensíveis | O agente propõe ("mover 5 cards", "excluir") e você aprova com um clique. |
+| Confirmação de ações sensíveis ✅ | O agente propõe e você aprova com um clique. Por agente: só ações destrutivas (padrão), qualquer alteração ou nunca. |
 
-## Etapa 3 — Encontrar e anexar ⏳
+## Etapa 3 — Encontrar e anexar ⏳ (próxima)
 
 | Item | Descrição |
 | --- | --- |
