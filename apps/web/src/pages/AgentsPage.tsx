@@ -35,14 +35,14 @@ export function AgentsPage() {
           </Button>
         }
       />
-      <nav className="flex gap-1 border-b border-zinc-200 px-6 dark:border-zinc-800" role="tablist">
+      <nav className="scrollbar-thin flex shrink-0 gap-1 overflow-x-auto border-b border-zinc-200 px-3 md:px-6 dark:border-zinc-800" role="tablist">
         {TABS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             role="tab"
             aria-selected={tab === id}
             onClick={() => setParams(id === 'agents' ? {} : { tab: id }, { replace: true })}
-            className={`-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm ${
+            className={`-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm ${
               tab === id ? 'border-accent-500 font-medium' : 'border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
             }`}
           >
@@ -50,7 +50,7 @@ export function AgentsPage() {
           </button>
         ))}
       </nav>
-      <div className="flex-1 overflow-y-auto p-6">
+      <div className="flex-1 overflow-y-auto p-3 md:p-6">
         <div className="mx-auto max-w-4xl">
           {tab === 'agents' && <AgentsList />}
           {tab === 'connections' && <ProviderSetup />}

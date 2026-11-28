@@ -122,25 +122,46 @@ export async function moveCard(db: Db, id: string, input: MoveCardInput, actor: 
     const [card] = await tx.select().from(cards).where(eq(cards.id, id));
     if (!card) throw new NotFoundError('Card', id);
     const target = await getColumnOrThrow(tx, columnId);
-    if (target.boardId !== card.boardId) throw new DomainError('Não é possível mover cards entre quadros diferentes');
+    const crossBoard = target.boardId !== card.boardId;
     const position = await resolveCardPosition(tx, columnId, index, id);
     const completedAt = target.isDone ? (card.completedAt ?? new Date()) : null;
+    // Etiquetas pertencem ao quadro: ao mudar de quadro, são removidas
+    if (crossBoard) await tx.delete(cardLabels).where(eq(cardLabels.cardId, id));
     const [updated] = await tx
       .update(cards)
-      .set({ columnId, position, completedAt })
+      .set({ columnId, boardId: target.boardId, position, completedAt })
       .where(eq(cards.id, id))
       .returning();
     if (card.columnId !== columnId) {
-      await logActivity(tx, {
-        boardId: card.boardId,
-        cardId: id,
-        actor,
-        action: 'card.moved',
-        payload: { title: card.title, from: card.columnId, to: columnId, toName: target.name },
-      });
+      const payload = { title: card.title, from: card.columnId, to: columnId, toName: target.name };
+      await logActivity(tx, { boardId: card.boardId, cardId: id, actor, action: crossBoard ? 'card.moved_out' : 'card.moved', payload });
+      if (crossBoard) await logActivity(tx, { boardId: target.boardId, cardId: id, actor, action: 'card.moved_in', payload });
     }
     return { ...updated!, labelIds: await labelIdsOf(tx, id) };
   });
+}
+
+/** Duplica um card (opcionalmente em outra coluna/quadro). Etiquetas só são copiadas no mesmo quadro. */
+export async function duplicateCard(db: Db, id: string, input: { columnId?: string; title?: string; keepChecklist?: boolean } = {}, actor: Actor = 'user') {
+  const src = await getCard(db, id);
+  const columnId = input.columnId ?? src.columnId;
+  const target = await db.transaction((tx) => getColumnOrThrow(tx, columnId));
+  const sameBoard = target.boardId === src.boardId;
+  return createCard(
+    db,
+    columnId,
+    {
+      title: input.title?.trim() || `${src.title} (cópia)`,
+      description: src.description,
+      priority: src.priority,
+      color: src.color,
+      startDate: src.startDate?.toISOString() ?? null,
+      dueDate: src.dueDate?.toISOString() ?? null,
+      checklist: input.keepChecklist === false ? [] : src.checklist.map((i) => ({ ...i })),
+      labelIds: sameBoard ? src.labelIds : [],
+    },
+    actor,
+  );
 }
 
 export async function deleteCard(db: Db, id: string, actor: Actor = 'user') {

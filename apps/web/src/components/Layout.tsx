@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CalendarClock,
   ChevronsLeft,
-  ChevronsRight,
+  Menu,
+  PanelLeft,
   FileText,
   GitBranch,
   Home,
@@ -17,6 +18,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useMediaQuery } from '../lib/useMediaQuery';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAppearance } from '../lib/appearance';
@@ -50,14 +52,20 @@ const itemClass = ({ isActive }: { isActive: boolean }) =>
 export function Layout() {
   const { theme, set } = useAppearance();
   const { pathname } = useLocation();
-  const [panelOpen, setPanelOpen] = useState(readPanel);
+  const wide = useMediaQuery('(min-width: 1024px)');
+  const [panelPinned, setPanelPinned] = useState(readPanel);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   useEffect(() => {
     try {
-      localStorage.setItem(PANEL_KEY, panelOpen ? '1' : '0');
+      localStorage.setItem(PANEL_KEY, panelPinned ? '1' : '0');
     } catch {
       /* ignore */
     }
-  }, [panelOpen]);
+  }, [panelPinned]);
+  // Fecha a gaveta ao navegar
+  useEffect(() => setDrawerOpen(false), [pathname]);
+
+  const togglePanel = () => (wide ? setPanelPinned((v) => !v) : setDrawerOpen((v) => !v));
 
   const health = useQuery({
     queryKey: ['health'],
@@ -68,69 +76,118 @@ export function Layout() {
 
   return (
     <OnboardingProvider>
-    <div className="flex h-full">
-      {/* Trilho de ícones */}
-      <nav className="flex w-16 shrink-0 flex-col items-center gap-1 border-r border-zinc-200 bg-zinc-100 py-3 dark:border-zinc-800 dark:bg-zinc-950" aria-label="Principal">
-        <NavLink to="/boards" className="mb-3" title="Flowdeck">
-          <LogoMark size={34} />
-        </NavLink>
-        {RAIL.map(({ to, label, icon: Icon, match }) => {
-          const active = match.some((m) => pathname.startsWith(m));
-          return (
-            <NavLink
-              key={to}
-              to={to}
-              className={`flex w-14 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[10px] font-medium transition-colors ${
-                active ? 'bg-accent-500/15 text-accent-500' : 'text-zinc-500 hover:bg-zinc-200 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-200'
-              }`}
-            >
-              <Icon className="size-5" />
-              {label}
-            </NavLink>
-          );
-        })}
-        <div className="mt-auto flex flex-col items-center gap-1">
-          <NavLink
-            to="/settings"
-            title="Aparência"
-            className={({ isActive }) =>
-              `flex w-14 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[10px] font-medium ${isActive ? 'bg-accent-500/15 text-accent-500' : 'text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800'}`
-            }
-          >
-            <Palette className="size-5" /> Aparência
+      <div className="flex h-full">
+        {/* Trilho de ícones (tablet e desktop) */}
+        <nav className="hidden w-16 shrink-0 flex-col items-center gap-1 border-r border-zinc-200 bg-zinc-100 py-3 md:flex dark:border-zinc-800 dark:bg-zinc-950" aria-label="Principal">
+          <NavLink to="/boards" className="mb-3" title="Flowdeck">
+            <LogoMark size={34} />
           </NavLink>
-          <button
-            onClick={() => set({ mode: theme === 'dark' ? 'light' : 'dark' })}
-            className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800"
-            title="Alternar tema"
-          >
-            {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
-          </button>
-          <span title={health.data ? 'API online' : 'API offline'} className={`mt-1 size-2 rounded-full ${health.data ? 'bg-emerald-500' : 'bg-red-500'}`} />
-        </div>
-      </nav>
+          {RAIL.map(({ to, label, icon: Icon, match }) => {
+            const active = match.some((m) => pathname.startsWith(m));
+            return (
+              <NavLink
+                key={to}
+                to={to}
+                className={`flex w-14 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[10px] font-medium transition-colors ${
+                  active ? 'bg-accent-500/15 text-accent-500' : 'text-zinc-500 hover:bg-zinc-200 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-200'
+                }`}
+              >
+                <Icon className="size-5" />
+                {label}
+              </NavLink>
+            );
+          })}
+          <div className="mt-auto flex flex-col items-center gap-1">
+            <button onClick={togglePanel} className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800" title="Mostrar/ocultar painel">
+              <PanelLeft className="size-4" />
+            </button>
+            <NavLink
+              to="/settings"
+              title="Aparência"
+              className={({ isActive }) =>
+                `flex w-14 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[10px] font-medium ${isActive ? 'bg-accent-500/15 text-accent-500' : 'text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800'}`
+              }
+            >
+              <Palette className="size-5" /> Aparência
+            </NavLink>
+            <button
+              onClick={() => set({ mode: theme === 'dark' ? 'light' : 'dark' })}
+              className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800"
+              title="Alternar tema"
+            >
+              {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
+            </button>
+            <span title={health.data ? 'API online' : 'API offline'} className={`mt-1 size-2 rounded-full ${health.data ? 'bg-emerald-500' : 'bg-red-500'}`} />
+          </div>
+        </nav>
 
-      {/* Painel contextual */}
-      {panelOpen ? <SidePanel onCollapse={() => setPanelOpen(false)} /> : null}
+        {/* Painel fixo (desktop largo) */}
+        {wide && panelPinned && <SidePanel onCollapse={() => setPanelPinned(false)} />}
 
-      <main className="relative min-w-0 flex-1 overflow-hidden">
-        {!panelOpen && (
-          <button
-            onClick={() => setPanelOpen(true)}
-            className="absolute top-3 left-1 z-20 rounded-md border border-zinc-200 bg-white p-1 text-zinc-500 shadow-sm hover:text-zinc-800 dark:border-zinc-800 dark:bg-zinc-900"
-            title="Mostrar painel"
-          >
-            <ChevronsRight className="size-4" />
-          </button>
+        {/* Gaveta (celular e tablet) */}
+        {!wide && drawerOpen && (
+          <div className="fixed inset-0 z-50 flex" role="dialog" aria-modal="true">
+            <div className="absolute inset-0 bg-black/50" onClick={() => setDrawerOpen(false)} />
+            <div className="relative flex h-full w-[min(20rem,88vw)] flex-col bg-white shadow-2xl dark:bg-zinc-900">
+              <MobileLinks theme={theme} onToggleTheme={() => set({ mode: theme === 'dark' ? 'light' : 'dark' })} />
+              <SidePanel onCollapse={() => setDrawerOpen(false)} drawer />
+            </div>
+          </div>
         )}
-        <Outlet context={{ theme }} />
-      </main>
-    </div>
+
+        <main className="relative min-w-0 flex-1 overflow-hidden pb-14 md:pb-0">
+          <Outlet context={{ theme }} />
+        </main>
+
+        {/* Navegação inferior (celular) */}
+        <nav className="fixed inset-x-0 bottom-0 z-40 flex h-14 items-stretch border-t border-zinc-200 bg-white/95 backdrop-blur md:hidden dark:border-zinc-800 dark:bg-zinc-950/95" aria-label="Principal">
+          {[RAIL[0]!, RAIL[1]!, RAIL[3]!, RAIL.find((r) => r.to === '/documents')!].map(({ to, label, icon: Icon, match }) => {
+            const active = match.some((m) => pathname.startsWith(m));
+            return (
+              <NavLink key={to} to={to} className={`flex flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${active ? 'text-accent-500' : 'text-zinc-500'}`}>
+                <Icon className="size-5" /> {label}
+              </NavLink>
+            );
+          })}
+          <button onClick={() => setDrawerOpen(true)} className="flex flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-zinc-500">
+            <Menu className="size-5" /> Menu
+          </button>
+        </nav>
+      </div>
     </OnboardingProvider>
   );
 }
 
-function SidePanel({ onCollapse }: { onCollapse: () => void }) {
+/** Atalhos de navegação dentro da gaveta (no celular não há trilho). */
+function MobileLinks({ theme, onToggleTheme }: { theme: string; onToggleTheme: () => void }) {
+  return (
+    <div className="border-b border-zinc-200 p-3 md:hidden dark:border-zinc-800">
+      <div className="mb-2 flex items-center justify-between">
+        <span className="flex items-center gap-2 font-semibold">
+          <LogoMark size={26} /> Flowdeck
+        </span>
+        <button onClick={onToggleTheme} className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800" title="Alternar tema">
+          {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
+        </button>
+      </div>
+      <div className="grid grid-cols-4 gap-1">
+        {[...RAIL, { to: '/settings', label: 'Aparência', icon: Palette, match: ['/settings'] }].map(({ to, label, icon: Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            className={({ isActive }) =>
+              `flex flex-col items-center gap-0.5 rounded-lg py-2 text-[10px] font-medium ${isActive ? 'bg-accent-500/15 text-accent-500' : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`
+            }
+          >
+            <Icon className="size-5" /> {label}
+          </NavLink>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function SidePanel({ onCollapse, drawer }: { onCollapse: () => void; drawer?: boolean }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const boards = useQuery({ queryKey: ['boards'], queryFn: api.boards.list });
@@ -180,7 +237,7 @@ function SidePanel({ onCollapse }: { onCollapse: () => void }) {
   ];
 
   return (
-    <aside className="flex w-64 shrink-0 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900/40">
+    <aside className={`flex min-h-0 flex-col bg-white dark:bg-zinc-900/40 ${drawer ? 'flex-1' : 'w-64 shrink-0 border-r border-zinc-200 dark:border-zinc-800'}`}>
       <div className="flex items-center justify-between px-3 pt-3 pb-2">
         <span className="text-base font-semibold">Início</span>
         <div className="flex items-center gap-1">
@@ -205,7 +262,7 @@ function SidePanel({ onCollapse }: { onCollapse: () => void }) {
               </div>
             )}
           </div>
-          <button onClick={onCollapse} className="rounded-md p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800" title="Recolher painel">
+          <button onClick={onCollapse} className="rounded-md p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800" title={drawer ? 'Fechar' : 'Recolher painel'}>
             <ChevronsLeft className="size-4" />
           </button>
         </div>

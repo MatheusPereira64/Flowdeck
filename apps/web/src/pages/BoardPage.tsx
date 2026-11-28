@@ -35,7 +35,23 @@ export function BoardPage() {
     refetchInterval: dragging ? false : 5_000,
   });
 
-  const [openCardId, setOpenCardId] = useState<string | null>(null);
+  const [openCardId, setOpenCardIdState] = useState<string | null>(params.get('card'));
+  // Card aberto fica na URL (?card=) — links compartilháveis
+  const setOpenCardId = useCallback(
+    (cardId: string | null) => {
+      setOpenCardIdState(cardId);
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (cardId) next.set('card', cardId);
+          else next.delete('card');
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setParams],
+  );
   const [editingColumn, setEditingColumn] = useState<Column | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
@@ -64,11 +80,11 @@ export function BoardPage() {
         subtitle={b.description}
         actions={
           <>
-            <div className="relative">
+            <div className="relative min-w-0 flex-1 sm:flex-none">
               <Search className="pointer-events-none absolute top-2 left-2 size-4 text-zinc-400" />
-              <input className={`${inputClass} w-48 pl-8`} placeholder="Filtrar cards" value={filterText} onChange={(e) => setFilterText(e.target.value)} />
+              <input className={`${inputClass} pl-8 sm:w-48`} placeholder="Filtrar cards" value={filterText} onChange={(e) => setFilterText(e.target.value)} />
             </div>
-            <select className={`${inputClass} w-40`} value={filterPriority} onChange={(e) => setFilterPriority(e.target.value as Priority | '')}>
+            <select className={`${inputClass.replace('w-full ', '')} w-36 sm:w-40`} value={filterPriority} onChange={(e) => setFilterPriority(e.target.value as Priority | '')}>
               <option value="">Todas prioridades</option>
               {(Object.keys(PRIORITY_META) as Priority[]).map((p) => (
                 <option key={p} value={p}>
@@ -86,14 +102,14 @@ export function BoardPage() {
         }
       />
 
-      <nav className="flex gap-1 border-b border-zinc-200 px-6 dark:border-zinc-800" role="tablist">
+      <nav className="scrollbar-thin flex shrink-0 gap-1 overflow-x-auto border-b border-zinc-200 px-3 md:px-6 dark:border-zinc-800" role="tablist">
         {VIEWS.map(({ id: vid, label, icon: Icon }) => (
           <button
             key={vid}
             role="tab"
             aria-selected={view === vid}
             onClick={() => setParams(vid === 'board' ? {} : { view: vid }, { replace: true })}
-            className={`-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors ${
+            className={`-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors ${
               view === vid ? 'border-accent-500 font-medium text-zinc-900 dark:text-zinc-50' : 'border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
             }`}
           >

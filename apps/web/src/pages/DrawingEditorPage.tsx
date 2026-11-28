@@ -65,7 +65,7 @@ export function DrawingEditorPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-3 border-b border-zinc-200 px-4 py-2 text-sm dark:border-zinc-800">
+      <div className="flex items-center gap-3 border-b border-zinc-200 px-3 py-2 text-sm md:px-4 dark:border-zinc-800">
         <Link to="/drawings" className="rounded p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Voltar">
           <ArrowLeft className="size-4" />
         </Link>

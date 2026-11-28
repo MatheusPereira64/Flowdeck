@@ -15,6 +15,9 @@ const TOOL_LABEL: Record<string, string> = {
   create_column: 'Criou uma coluna',
   create_card: 'Criou um card',
   update_card: 'Atualizou um card',
+  get_card: 'Leu um card',
+  comment_card: 'Comentou num card',
+  duplicate_card: 'Copiou um card',
   toggle_checklist_item: 'Marcou checklist',
   move_card: 'Moveu um card',
   complete_card: 'Concluiu um card',
@@ -145,8 +148,8 @@ export function ChatPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center gap-3 border-b border-zinc-200 px-6 py-3 dark:border-zinc-800">
-        <h1 className="min-w-0 flex-1 truncate font-semibold">{conversation.data?.title ?? 'Nova conversa'}</h1>
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-zinc-200 px-4 py-3 md:px-6 dark:border-zinc-800">
+        <h1 className="min-w-0 flex-1 basis-40 truncate font-semibold">{conversation.data?.title ?? 'Nova conversa'}</h1>
         {agents.data && agent && (
           <label className="flex items-center gap-1.5 text-sm" title="Agente desta conversa">
             <span className="grid size-7 place-items-center rounded-lg text-base" style={{ background: `${agent.color}33` }}>
@@ -166,7 +169,7 @@ export function ChatPage() {
           </label>
         )}
         {status.data?.configured && (
-          <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-500 dark:bg-zinc-800">
+          <span className="hidden rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-500 sm:inline dark:bg-zinc-800">
             {status.data.provider} · {status.data.model}
           </span>
         )}
@@ -190,7 +193,7 @@ export function ChatPage() {
       )}
 
       <div ref={scrollRef} className="scrollbar-thin flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-3xl flex-col gap-5 px-6 py-6">
+        <div className="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-4 md:px-6 md:py-6">
           {empty && (
             <div className="flex flex-col items-center gap-4 pt-[10vh] text-center">
               <LogoMark size={48} />
@@ -227,7 +230,7 @@ export function ChatPage() {
         </div>
       </div>
 
-      <div className="border-t border-zinc-200 px-6 py-4 dark:border-zinc-800">
+      <div className="border-t border-zinc-200 px-3 py-3 md:px-6 md:py-4 dark:border-zinc-800">
         <div className="mx-auto max-w-3xl">
           {(speech.listening || speech.error) && (
             <div className={`mb-2 flex items-center gap-2 rounded-lg px-3 py-2 text-sm ${speech.error ? 'bg-red-500/10 text-red-500' : 'bg-accent-500/10 text-accent-500'}`}>
@@ -283,7 +286,7 @@ export function ChatPage() {
               <ArrowUp className="size-5" />
             </button>
           </form>
-          <div className="mt-2 flex items-center gap-4 text-xs text-zinc-500">
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500">
             {speech.supported ? (
               <label className="flex items-center gap-1.5">
                 <input type="checkbox" className="accent-accent-500" checked={prefs.autoSend} onChange={(e) => setPrefs((p) => ({ ...p, autoSend: e.target.checked }))} />
@@ -307,7 +310,7 @@ function Message({ message, agent }: { message: ChatMessage; agent?: Agent }) {
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[80%] rounded-2xl rounded-br-sm bg-accent-500 px-4 py-2 text-sm whitespace-pre-wrap text-white">{message.content}</div>
+        <div className="max-w-[88%] rounded-2xl rounded-br-sm bg-accent-500 px-4 py-2 text-sm whitespace-pre-wrap text-white">{message.content}</div>
       </div>
     );
   }

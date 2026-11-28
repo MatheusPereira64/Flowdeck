@@ -5,6 +5,8 @@ Kanban **local** para organizar rotina, projetos e deveres pessoais, feito para 
 - **Quadros** com colunas (status) e cards arrastáveis, prazos, prioridade, etiquetas, checklist, capa colorida e limite WIP
 - **3 visualizações por quadro**: Quadro (Kanban), **Lista** (tabela agrupada por status com edição inline) e **Calendário** (cronograma mensal: arraste para reagendar)
 - **Estilo Trello**: fundo por quadro (gradientes, cores ou imagem), capa nos cards e etiquetas coloridas
+- **Tela do card completa**: status, concluir, etiquetas, datas, prioridade, descrição em Markdown, checklist com progresso, comentários e histórico; menu ⋯ com Mover/Copiar (inclusive entre quadros), Criar template, Compartilhar link, Arquivar e Excluir
+- **Responsivo**: celular (navegação inferior + gaveta), tablet e desktop; arrastar cards no toque segurando o card
 - **Chat com agente** (com **voz**): descreva o que está pensando e o agente cria/move cards, monta árvores de planos e desenha no canvas
 - **Agentes configuráveis**: perfis com personalidade, modelo e permissões; conexões de IA (Anthropic/Ollama/OpenAI) configuradas pela interface com teste de conexão
 - **Tutorial de boas-vindas** que ensina a configurar tudo (reabra em Agentes → Abrir tutorial)
@@ -13,7 +15,7 @@ Kanban **local** para organizar rotina, projetos e deveres pessoais, feito para 
 - **Agenda** com os prazos de todos os quadros (atrasados, hoje, próximos dias)
 - **Desenhos**: quadro branco com [Excalidraw](https://github.com/excalidraw/excalidraw) e salvamento automático
 - **Árvores de planos**: mapas de objetivos → etapas ([React Flow](https://reactflow.dev)), com status, notas, layout automático e vínculo com cards
-- **Servidor MCP** com 28 ferramentas, para Claude Desktop, Claude Code e outros clientes MCP consultarem e alterarem o Kanban
+- **Servidor MCP** com 31 ferramentas, para Claude Desktop, Claude Code e outros clientes MCP consultarem e alterarem o Kanban
 - **API REST** documentada em Swagger
 - **Histórico** de ações, separando o que você fez do que cada agente fez
 
@@ -109,6 +111,7 @@ claude mcp add flowdeck -e KANBAN_AGENT_NAME=claude-code -- node "F:\Kanban Loca
 | `create_label` | `delete_card` | | |
 | `recent_activity` | `search_cards` | | |
 | | `upcoming_deadlines` | | |
+| | `get_card`, `comment_card`, `duplicate_card` | | |
 
 Documentos: `list_documents`, `read_document`, `create_document`, `update_document` (com `append`).
 

@@ -4,7 +4,8 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
   type DragEndEvent,
@@ -73,7 +74,9 @@ export function KanbanView({ board, labels, cardFilter, onOpenCard, onEditColumn
   });
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    // No toque, segurar ~200ms inicia o arraste (rolar continua funcionando)
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
   const noSensors = useSensors();
@@ -166,7 +169,7 @@ export function KanbanView({ board, labels, cardFilter, onOpenCard, onEditColumn
         setCols(board.columns);
       }}
     >
-      <div className="scrollbar-thin flex h-full items-start gap-3 overflow-x-auto p-4">
+      <div className="scrollbar-thin flex h-full snap-x snap-mandatory items-start gap-3 overflow-x-auto p-3 md:snap-none md:p-4">
         <SortableContext items={visibleCols.map((c) => `col:${c.id}`)} strategy={horizontalListSortingStrategy} disabled={filtering}>
           {visibleCols.map((col) => (
             <ColumnView
@@ -184,7 +187,7 @@ export function KanbanView({ board, labels, cardFilter, onOpenCard, onEditColumn
           ))}
         </SortableContext>
         <form
-          className="w-72 shrink-0"
+          className="w-[85vw] shrink-0 snap-start sm:w-72"
           onSubmit={(e) => {
             e.preventDefault();
             if (newColumn.trim()) addColumn.mutate(newColumn.trim());

@@ -100,7 +100,7 @@ export function ProviderSetup({ onSaved, compact }: { onSaved?: () => void; comp
 
   return (
     <div className="space-y-4 text-sm">
-      <div className={`grid gap-3 ${compact ? 'grid-cols-3' : 'sm:grid-cols-3'}`}>
+      <div className="grid gap-3 sm:grid-cols-3">
         {(Object.keys(PROVIDERS) as LlmProviderId[]).map((id) => {
           const meta = PROVIDERS[id];
           const active = id === selected;

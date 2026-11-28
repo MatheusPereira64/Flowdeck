@@ -6,6 +6,7 @@ import type {
   BoardDetail,
   Card,
   CardSearchResult,
+  CardComment,
   ChatConversation,
   ChatMessage,
   Document,
@@ -51,6 +52,7 @@ const patch = <T,>(p: string, b: unknown) => request<T>('PATCH', p, b);
 const put = <T,>(p: string, b: unknown) => request<T>('PUT', p, b);
 const del = (p: string) => request<void>('DELETE', p);
 
+export type CardTemplate = { id: string; name: string; title: string; description: string; priority: Card['priority']; color: string | null; checklist: Card['checklist']; createdAt: string };
 export type ToolInfo = { name: string; description: string; label: string; group: string; destructive?: boolean };
 export type AgentInput = Partial<Pick<Agent, 'description' | 'color' | 'emoji' | 'provider' | 'model' | 'instructions' | 'tools' | 'isDefault'>> & { name: string };
 type KeyView = { hasKey: boolean; keyPreview: string | null; keySource: 'app' | 'env' | null };
@@ -105,6 +107,16 @@ export const api = {
       return get<CardSearchResult[]>(`/cards?${qs}`);
     },
     get: (id: string) => get<Card>(`/cards/${id}`),
+    duplicate: (id: string, b: { columnId?: string; title?: string; keepChecklist?: boolean }) => post<Card>(`/cards/${id}/duplicate`, b),
+    saveTemplate: (id: string, name: string) => post<CardTemplate>(`/cards/${id}/template`, { name }),
+    templates: () => get<CardTemplate[]>('/card-templates'),
+    removeTemplate: (id: string) => del(`/card-templates/${id}`),
+    fromTemplate: (columnId: string, templateId: string) => post<Card>(`/columns/${columnId}/cards/from-template`, { templateId }),
+    comments: (id: string) => get<CardComment[]>(`/cards/${id}/comments`),
+    addComment: (id: string, content: string) => post<CardComment>(`/cards/${id}/comments`, { content }),
+    editComment: (commentId: string, content: string) => patch<CardComment>(`/comments/${commentId}`, { content }),
+    removeComment: (commentId: string) => del(`/comments/${commentId}`),
+    activity: (id: string) => get<Activity[]>(`/cards/${id}/activity`),
     create: (columnId: string, c: { title: string } & CardPatch) => post<Card>(`/columns/${columnId}/cards`, c),
     update: (id: string, c: CardPatch) => patch<Card>(`/cards/${id}`, c),
     move: (id: string, columnId: string, index: number) => post<Card>(`/cards/${id}/move`, { columnId, index }),

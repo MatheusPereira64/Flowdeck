@@ -110,6 +110,21 @@ export const cardLabels = pgTable(
   (t) => [primaryKey({ columns: [t.cardId, t.labelId] })],
 );
 
+/** Comentários dos cards (do usuário ou de agentes). */
+export const cardComments = pgTable(
+  'card_comments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    cardId: uuid('card_id')
+      .notNull()
+      .references(() => cards.id, { onDelete: 'cascade' }),
+    author: text('author').notNull().default('user'),
+    content: text('content').notNull(),
+    ...timestamps,
+  },
+  (t) => [index('card_comments_card_idx').on(t.cardId, t.createdAt)],
+);
+
 /** Cena do Excalidraw (elements/appState/files) salva como JSON. */
 export const drawings = pgTable('drawings', {
   id: uuid('id').primaryKey().defaultRandom(),

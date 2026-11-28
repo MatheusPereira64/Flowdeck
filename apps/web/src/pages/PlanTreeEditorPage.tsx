@@ -142,7 +142,7 @@ function Editor({ treeId, name, initialNodes, initialEdges }: { treeId: string; 
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2 border-b border-zinc-200 px-4 py-2 text-sm dark:border-zinc-800">
+      <div className="flex flex-wrap items-center gap-2 border-b border-zinc-200 px-3 py-2 text-sm md:px-4 dark:border-zinc-800">
         <Link to="/plans" className="rounded p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Voltar">
           <ArrowLeft className="size-4" />
         </Link>
@@ -150,7 +150,7 @@ function Editor({ treeId, name, initialNodes, initialEdges }: { treeId: string; 
         <span className="text-xs text-zinc-500">
           {stats.done}/{stats.total} concluídos
         </span>
-        <div className="ml-4 flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5 md:ml-4">
           <Button onClick={() => addNode()}>
             <Plus className="size-4" /> Nó raiz
           </Button>
@@ -168,7 +168,7 @@ function Editor({ treeId, name, initialNodes, initialEdges }: { treeId: string; 
           {{ saved: 'Salvo', saving: 'Salvando...', error: 'Erro ao salvar' }[state]}
         </span>
       </div>
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
         <div className="min-w-0 flex-1">
           <ReactFlow
             nodes={nodes}
@@ -209,7 +209,7 @@ function NodePanel({ node, onChange, onAddChild }: { node: FlowNode; onChange: (
   });
 
   return (
-    <aside className="w-72 shrink-0 space-y-4 overflow-y-auto border-l border-zinc-200 p-4 text-sm dark:border-zinc-800">
+    <aside className="absolute inset-x-0 bottom-0 z-10 max-h-[55%] space-y-4 overflow-y-auto rounded-t-2xl border-t border-zinc-200 bg-white p-4 text-sm shadow-2xl md:static md:max-h-none md:w-72 md:shrink-0 md:rounded-none md:border-t-0 md:border-l md:shadow-none dark:border-zinc-800 dark:bg-zinc-900 md:dark:bg-transparent">
       <label className="block space-y-1">
         <span className="font-medium">Título</span>
         <input className={inputClass} value={node.data.label} onChange={(e) => onChange({ label: e.target.value })} />

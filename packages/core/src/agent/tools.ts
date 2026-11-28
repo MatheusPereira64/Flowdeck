@@ -2,7 +2,8 @@ import { z } from 'zod';
 import type { Db } from '../db.js';
 import { listActivity } from '../services/activity.js';
 import { createBoard, getBoardDetail, listBoards, updateBoard } from '../services/boards.js';
-import { createCard, deleteCard, getCard, moveCard, searchCards, updateCard } from '../services/cards.js';
+import { createCard, deleteCard, duplicateCard, getCard, moveCard, searchCards, updateCard } from '../services/cards.js';
+import { addComment, listComments } from '../services/comments.js';
 import { createColumn } from '../services/columns.js';
 import { createDocument, getDocument, listDocuments, updateDocument } from '../services/documents.js';
 import { createDrawing, getDrawing, listDrawings, updateDrawing } from '../services/drawings.js';
@@ -219,11 +220,16 @@ export const agentTools: AgentTool[] = [
   }),
   tool({
     name: 'move_card',
-    description: 'Move um card para outra coluna (do mesmo quadro). `index` 0 = topo; omitido = final.',
-    shape: { cardId: z.string(), column: z.string().describe('id ou nome da coluna de destino'), index: z.number().int().min(0).optional() },
-    run: async ({ cardId, column, index }, { db, actor }) => {
+    description: 'Move um card para outra coluna — do mesmo quadro ou, com `board`, de outro quadro (as etiquetas são removidas). `index` 0 = topo; omitido = final.',
+    shape: {
+      cardId: z.string(),
+      column: z.string().describe('id ou nome da coluna de destino'),
+      board: z.string().optional().describe('quadro de destino (id ou nome); omitido = o mesmo'),
+      index: z.number().int().min(0).optional(),
+    },
+    run: async ({ cardId, column, board, index }, { db, actor }) => {
       const card = await getCard(db, cardId);
-      const { col } = await resolveColumn(db, card.boardId, column);
+      const { col } = await resolveColumn(db, board ?? card.boardId, column);
       return moveCard(db, cardId, { columnId: col.id, index }, actor);
     },
   }),
@@ -247,6 +253,32 @@ export const agentTools: AgentTool[] = [
     run: async ({ cardId }, { db, actor }) => {
       await deleteCard(db, cardId, actor);
       return { deleted: cardId };
+    },
+  }),
+  tool({
+    name: 'duplicate_card',
+    description: 'Copia um card (com descrição e checklist), opcionalmente para outra coluna/quadro.',
+    shape: { cardId: z.string(), board: z.string().optional(), column: z.string().optional(), title: z.string().optional() },
+    run: async ({ cardId, board, column, title }, { db, actor }) => {
+      const card = await getCard(db, cardId);
+      const columnId = column ? (await resolveColumn(db, board ?? card.boardId, column)).col.id : undefined;
+      return duplicateCard(db, cardId, { columnId, title }, actor);
+    },
+  }),
+  tool({
+    name: 'comment_card',
+    description: 'Adiciona um comentário a um card (ex.: anotar progresso, uma dúvida ou um resumo do que você fez).',
+    shape: { cardId: z.string(), content: z.string() },
+    run: ({ cardId, content }, { db, actor }) => addComment(db, cardId, { content }, actor),
+  }),
+  tool({
+    name: 'get_card',
+    description: 'Lê um card completo: descrição, checklist, datas, etiquetas e comentários.',
+    shape: { cardId: z.string() },
+    run: async ({ cardId }, { db }) => {
+      const card = await getCard(db, cardId);
+      const comments = await listComments(db, cardId);
+      return { ...card, comments: comments.map(({ author, content, createdAt }) => ({ author, content, createdAt })) };
     },
   }),
   tool({
@@ -482,6 +514,9 @@ export const TOOL_META: Record<string, { label: string; group: 'Quadros' | 'Card
   recent_activity: { label: 'Ver histórico', group: 'Quadros' },
   create_card: { label: 'Criar card', group: 'Cards' },
   update_card: { label: 'Editar card', group: 'Cards' },
+  get_card: { label: 'Ler card', group: 'Cards' },
+  comment_card: { label: 'Comentar em card', group: 'Cards' },
+  duplicate_card: { label: 'Copiar card', group: 'Cards' },
   toggle_checklist_item: { label: 'Marcar checklist', group: 'Cards' },
   move_card: { label: 'Mover card', group: 'Cards' },
   complete_card: { label: 'Concluir card', group: 'Cards' },

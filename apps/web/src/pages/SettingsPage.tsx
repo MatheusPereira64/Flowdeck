@@ -46,7 +46,7 @@ export function SettingsPage() {
           </Button>
         }
       />
-      <div className="flex-1 overflow-y-auto px-6">
+      <div className="flex-1 overflow-y-auto px-4 md:px-6">
         <div className="mx-auto max-w-4xl">
           <Section title="Tema" description="Claro, escuro ou seguir o sistema operacional.">
             <div className="grid max-w-md grid-cols-3 gap-3">

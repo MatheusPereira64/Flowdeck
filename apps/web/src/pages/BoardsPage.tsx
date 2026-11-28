@@ -53,13 +53,13 @@ export function BoardsPage() {
           </Button>
         }
       />
-      <div className="flex-1 overflow-y-auto p-6">
+      <div className="flex-1 overflow-y-auto p-3 md:p-6">
         {boards.error ? (
           <ErrorBox error={boards.error} />
         ) : boards.data?.length === 0 ? (
           <EmptyState>Nenhum quadro ainda. Crie o primeiro para organizar sua rotina.</EmptyState>
         ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(240px,100%),1fr))] gap-3 md:gap-4">
             {boards.data?.map((b) => (
               <Link
                 key={b.id}

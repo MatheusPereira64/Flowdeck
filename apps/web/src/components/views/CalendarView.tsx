@@ -1,5 +1,5 @@
 import type { BoardDetail, Card } from '@kanban/core/types';
-import { DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { DndContext, DragOverlay, MouseSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CalendarX2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -81,7 +81,10 @@ export function CalendarView({ board, cardFilter, onOpenCard, onDraggingChange }
   }, [cards, days, colorOf]);
   const undated = cards.filter((c) => !c.dueDate && !c.startDate && !c.completedAt);
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
+  );
 
   const onDragEnd = (e: DragEndEvent) => {
     setDragCard(null);
@@ -124,9 +127,9 @@ export function CalendarView({ board, cardFilter, onOpenCard, onDraggingChange }
         onDraggingChange(false);
       }}
     >
-      <div className="flex h-full min-h-0">
-        <div className="flex min-w-0 flex-1 flex-col p-4">
-          <div className="mb-3 flex items-center gap-2">
+      <div className="flex h-full min-h-0 flex-col lg:flex-row">
+        <div className="flex min-h-[28rem] min-w-0 flex-1 flex-col p-2 md:p-4">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
             <Button variant="ghost" onClick={() => nav(-1)} aria-label="Mês anterior">
               <ChevronLeft className="size-4" />
             </Button>
@@ -137,12 +140,13 @@ export function CalendarView({ board, cardFilter, onOpenCard, onDraggingChange }
             <Button className="ml-2" onClick={() => setCursor({ y: today.getFullYear(), m: today.getMonth() })}>
               Hoje
             </Button>
-            <span className="ml-auto text-xs text-zinc-500">Arraste um card para outro dia para reagendar</span>
+            <span className="ml-auto hidden text-xs text-zinc-500 md:inline">Arraste um card para outro dia para reagendar</span>
           </div>
           <div className="grid grid-cols-7 border-b border-zinc-200 text-center text-xs font-medium text-zinc-500 dark:border-zinc-800">
             {WEEKDAYS.map((d) => (
               <div key={d} className="py-1.5">
-                {d}
+                <span className="hidden sm:inline">{d}</span>
+                <span className="sm:hidden">{d[0]}</span>
               </div>
             ))}
           </div>
@@ -160,12 +164,12 @@ export function CalendarView({ board, cardFilter, onOpenCard, onDraggingChange }
           </div>
         </div>
 
-        <aside className="w-60 shrink-0 overflow-y-auto border-l border-zinc-200 p-3 dark:border-zinc-800">
+        <aside className="max-h-44 shrink-0 overflow-y-auto border-t border-zinc-200 p-3 lg:max-h-none lg:w-60 lg:border-t-0 lg:border-l dark:border-zinc-800">
           <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
             <CalendarX2 className="size-4" /> Sem data <span className="font-normal text-zinc-500">{undated.length}</span>
           </h3>
           <p className="mb-2 text-xs text-zinc-500">Arraste para um dia para definir o prazo.</p>
-          <div className="space-y-1.5">
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-1">
             {undated.map((c) => (
               <DraggableChip key={c.id} id={`undated:${c.id}`} card={c} color={c.color ?? colorOf.get(c.columnId) ?? '#64748b'} onOpen={() => onOpenCard(c.id)} block />
             ))}
@@ -189,7 +193,7 @@ function DayCell({ date, inMonth, isToday, items, onOpenCard }: { date: Date; in
   return (
     <div
       ref={setNodeRef}
-      className={`flex min-h-0 flex-col gap-0.5 overflow-hidden border-r border-b border-zinc-200 p-1 dark:border-zinc-800 ${
+      className={`flex min-h-14 flex-col gap-0.5 overflow-hidden border-r border-b border-zinc-200 p-0.5 sm:p-1 dark:border-zinc-800 ${
         inMonth ? '' : 'bg-zinc-100/50 dark:bg-zinc-900/40'
       } ${isOver ? 'bg-accent-500/10 ring-2 ring-accent-500 ring-inset' : ''}`}
     >
@@ -253,7 +257,7 @@ function DraggableChip({
       {...listeners}
       onClick={onOpen}
       title={card.title}
-      className={`truncate px-1.5 py-0.5 text-left text-[11px] font-medium text-white ${block ? 'w-full rounded-md py-1.5 text-xs' : ''} ${
+      className={`truncate px-1 py-0.5 text-left text-[10px] font-medium text-white sm:px-1.5 sm:text-[11px] ${block ? 'w-full rounded-md py-1.5 text-xs' : ''} ${
         roundLeft ? 'rounded-l' : '-ml-1 pl-2.5'
       } ${roundRight ? 'rounded-r' : '-mr-1'} ${card.completedAt ? 'line-through opacity-60' : ''} ${isDragging ? 'opacity-30' : ''}`}
       style={{ background: color }}

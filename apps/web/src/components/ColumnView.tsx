@@ -1,7 +1,10 @@
 import type { Card, Column, Label } from '@kanban/core/types';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { CheckCircle2, GripVertical, MoreHorizontal, Plus } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CheckCircle2, GripVertical, LayoutTemplate, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
+import { api } from '../lib/api';
+import { Popover } from './Popover';
 import { useState } from 'react';
 import { SortableCard } from './CardItem';
 
@@ -41,7 +44,7 @@ export function ColumnView({ column, labels, onAddCard, onOpenCard, onEditColumn
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`flex max-h-full w-72 shrink-0 flex-col rounded-xl bg-zinc-100/90 shadow-sm backdrop-blur-sm dark:bg-zinc-950/80 ${isDragging ? 'opacity-40' : ''}`}
+      className={`flex max-h-full w-[85vw] shrink-0 snap-start flex-col rounded-xl sm:w-72 bg-zinc-100/90 shadow-sm backdrop-blur-sm dark:bg-zinc-950/80 ${isDragging ? 'opacity-40' : ''}`}
     >
       <div className="flex items-center gap-1.5 px-2 pt-2 pb-1">
         <button {...attributes} {...listeners} className="cursor-grab rounded p-0.5 text-zinc-400 hover:text-zinc-600 active:cursor-grabbing" aria-label="Arrastar coluna">
@@ -118,14 +121,55 @@ export function ColumnView({ column, labels, onAddCard, onOpenCard, onEditColumn
             />
           </div>
         ) : (
-          <button
-            onClick={() => setAdding(true)}
-            className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800"
-          >
-            <Plus className="size-4" /> Adicionar card
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setAdding(true)}
+              className="flex flex-1 items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800"
+            >
+              <Plus className="size-4" /> Adicionar card
+            </button>
+            <TemplatesButton columnId={column.id} boardId={column.boardId} />
+          </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function TemplatesButton({ columnId, boardId }: { columnId: string; boardId: string }) {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const templates = useQuery({ queryKey: ['card-templates'], queryFn: api.cards.templates, enabled: open });
+  const create = useMutation({
+    mutationFn: (templateId: string) => api.cards.fromTemplate(columnId, templateId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['board', boardId] });
+      setOpen(false);
+    },
+  });
+  const remove = useMutation({ mutationFn: api.cards.removeTemplate, onSuccess: () => qc.invalidateQueries({ queryKey: ['card-templates'] }) });
+  return (
+    <div className="relative">
+      <button onClick={() => setOpen((v) => !v)} className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800" title="Criar a partir de template">
+        <LayoutTemplate className="size-4" />
+      </button>
+      <Popover open={open} onClose={() => setOpen(false)} title="Templates de card" align="right" width="w-64">
+        {templates.data?.length === 0 && <p className="text-xs text-zinc-500">Nenhum template ainda. Abra um card → ⋯ → Criar template.</p>}
+        <ul className="space-y-1">
+          {templates.data?.map((t) => (
+            <li key={t.id} className="group flex items-center gap-1">
+              <button onClick={() => create.mutate(t.id)} className="flex flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                <span className="size-3 shrink-0 rounded-sm" style={{ background: t.color ?? '#a1a1aa' }} />
+                <span className="truncate">{t.name}</span>
+                {t.checklist.length > 0 && <span className="ml-auto text-xs text-zinc-500">{t.checklist.length} itens</span>}
+              </button>
+              <button onClick={() => confirm(`Excluir o template "${t.name}"?`) && remove.mutate(t.id)} className="rounded p-1 text-zinc-400 hover:text-red-500 md:opacity-0 md:group-hover:opacity-100" aria-label="Excluir template">
+                <Trash2 className="size-3.5" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Popover>
     </div>
   );
 }

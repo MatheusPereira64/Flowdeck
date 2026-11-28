@@ -14,5 +14,7 @@ export * from './services/chat.js';
 export * from './services/agents.js';
 export * from './services/settings.js';
 export * from './services/documents.js';
+export * from './services/comments.js';
+export * from './services/templates.js';
 export * from './agent/tools.js';
 export type * from './types.js';

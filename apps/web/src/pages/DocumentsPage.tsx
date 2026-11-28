@@ -1,6 +1,7 @@
 import type { Document } from '@kanban/core/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowLeft,
   Bold,
   Code,
   Columns2,
@@ -27,6 +28,7 @@ import { Button, inputClass, Modal } from '../components/ui';
 import { api } from '../lib/api';
 import { renderMarkdown } from '../lib/markdown';
 import { useDebouncedCallback } from '../lib/useDebouncedCallback';
+import { useMediaQuery } from '../lib/useMediaQuery';
 
 const TEMPLATES: { name: string; emoji: string; tags: string[]; content: string }[] = [
   { name: 'Em branco', emoji: '📄', tags: [], content: '' },
@@ -81,7 +83,7 @@ export function DocumentsPage() {
 
   return (
     <div className="flex h-full">
-      <aside className="flex w-80 shrink-0 flex-col border-r border-zinc-200 dark:border-zinc-800">
+      <aside className={`${id ? 'hidden md:flex' : 'flex'} w-full shrink-0 flex-col border-r border-zinc-200 md:w-72 lg:w-80 dark:border-zinc-800`}>
         <div className="space-y-2 border-b border-zinc-200 p-3 dark:border-zinc-800">
           <div className="flex items-center justify-between">
             <h1 className="font-semibold">Documentos</h1>
@@ -133,7 +135,7 @@ export function DocumentsPage() {
         </ul>
       </aside>
 
-      <section className="min-w-0 flex-1">
+      <section className={`${id ? 'flex' : 'hidden md:flex'} min-w-0 flex-1 flex-col`}>
         {id ? (
           <DocumentEditor key={id} id={id} />
         ) : (
@@ -174,7 +176,10 @@ function DocumentEditor({ id }: { id: string }) {
   const doc = useQuery({ queryKey: ['document', id], queryFn: () => api.documents.get(id), staleTime: Infinity, gcTime: 0 });
   const boards = useQuery({ queryKey: ['boards'], queryFn: api.boards.list });
   const [draft, setDraft] = useState<Document | null>(null);
-  const [mode, setMode] = useState<Mode>(() => (localStorage.getItem('flowdeck:doc-mode') as Mode) ?? 'split');
+  const [savedMode, setMode] = useState<Mode>(() => (localStorage.getItem('flowdeck:doc-mode') as Mode) ?? 'split');
+  const wide = useMediaQuery('(min-width: 900px)');
+  // Em telas estreitas não há espaço para dividir: mostra só o editor
+  const mode: Mode = !wide && savedMode === 'split' ? 'edit' : savedMode;
   const [state, setState] = useState<'saved' | 'pending' | 'saving' | 'error'>('saved');
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [tagInput, setTagInput] = useState('');
@@ -185,11 +190,11 @@ function DocumentEditor({ id }: { id: string }) {
   }, [doc.data, draft]);
   useEffect(() => {
     try {
-      localStorage.setItem('flowdeck:doc-mode', mode);
+      localStorage.setItem('flowdeck:doc-mode', savedMode);
     } catch {
       /* ignore */
     }
-  }, [mode]);
+  }, [savedMode]);
 
   const { debounced: save, flush } = useDebouncedCallback((patch: Partial<Document>) => {
     setState('saving');
@@ -266,8 +271,11 @@ function DocumentEditor({ id }: { id: string }) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2 border-b border-zinc-200 px-4 py-2 dark:border-zinc-800">
-        <div className="flex items-center gap-0.5">
+      <div className="flex items-center gap-2 border-b border-zinc-200 px-2 py-2 md:px-4 dark:border-zinc-800">
+        <Link to="/documents" className="rounded p-1.5 text-zinc-500 hover:bg-zinc-100 md:hidden dark:hover:bg-zinc-800" aria-label="Voltar para a lista">
+          <ArrowLeft className="size-4" />
+        </Link>
+        <div className="scrollbar-thin flex min-w-0 items-center gap-0.5 overflow-x-auto">
           {mode !== 'preview' &&
             tools.map(({ icon: Icon, title, run }) => (
               <button key={title} onClick={run} title={title} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-200">
@@ -276,7 +284,7 @@ function DocumentEditor({ id }: { id: string }) {
             ))}
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <span className={`text-xs ${state === 'error' ? 'text-red-500' : 'text-zinc-500'}`}>
+          <span className={`hidden text-xs sm:inline ${state === 'error' ? 'text-red-500' : 'text-zinc-500'}`}>
             {{ saved: 'Salvo', pending: 'Editando...', saving: 'Salvando...', error: 'Erro ao salvar' }[state]}
           </span>
           <div className="flex rounded-md border border-zinc-300 p-0.5 dark:border-zinc-700">
@@ -286,7 +294,9 @@ function DocumentEditor({ id }: { id: string }) {
                 ['split', Columns2, 'Dividir'],
                 ['preview', Eye, 'Visualizar'],
               ] as const
-            ).map(([m, Icon, label]) => (
+            )
+              .filter(([m]) => wide || m !== 'split')
+              .map(([m, Icon, label]) => (
               <button key={m} onClick={() => setMode(m)} title={label} className={`rounded px-2 py-1 ${mode === m ? 'bg-zinc-200 dark:bg-zinc-800' : 'text-zinc-500'}`}>
                 <Icon className="size-4" />
               </button>
@@ -305,7 +315,7 @@ function DocumentEditor({ id }: { id: string }) {
         </div>
       </div>
 
-      <div className="space-y-2 px-8 pt-6">
+      <div className="space-y-2 px-4 pt-4 md:px-8 md:pt-6">
         <div className="relative flex items-center gap-3">
           <button onClick={() => setEmojiOpen((v) => !v)} className="rounded-lg p-1 text-3xl hover:bg-zinc-100 dark:hover:bg-zinc-800" title="Trocar ícone">
             {draft.emoji}
@@ -327,7 +337,7 @@ function DocumentEditor({ id }: { id: string }) {
             </div>
           )}
           <input
-            className="min-w-0 flex-1 bg-transparent text-3xl font-bold outline-none"
+            className="min-w-0 flex-1 bg-transparent text-2xl font-bold outline-none md:text-3xl"
             value={draft.title}
             placeholder="Sem título"
             onChange={(e) => change({ title: e.target.value })}
@@ -358,7 +368,7 @@ function DocumentEditor({ id }: { id: string }) {
             }}
           />
           <select
-            className="ml-auto rounded-md border border-zinc-300 bg-transparent px-2 py-0.5 dark:border-zinc-700"
+            className="max-w-full rounded-md border border-zinc-300 bg-transparent px-2 py-0.5 sm:ml-auto dark:border-zinc-700"
             value={draft.boardId ?? ''}
             onChange={(e) => change({ boardId: e.target.value || null })}
             title="Vincular a um quadro"
@@ -402,11 +412,11 @@ function DocumentEditor({ id }: { id: string }) {
               }
             }}
             placeholder="Escreva em Markdown... # títulos, **negrito**, - listas, - [ ] tarefas"
-            className={`scrollbar-thin resize-none overflow-y-auto bg-transparent px-8 py-4 font-mono text-sm leading-relaxed outline-none ${mode === 'split' ? 'border-r border-zinc-200 dark:border-zinc-800' : ''}`}
+            className={`scrollbar-thin min-h-0 resize-none overflow-y-auto bg-transparent px-4 py-4 font-mono md:px-8 text-sm leading-relaxed outline-none ${mode === 'split' ? 'border-r border-zinc-200 dark:border-zinc-800' : ''}`}
           />
         )}
         {mode !== 'edit' && (
-          <div className="scrollbar-thin overflow-y-auto px-8 py-4">
+          <div className="scrollbar-thin min-h-0 overflow-y-auto px-4 py-4 md:px-8">
             {draft.content.trim() ? (
               <article className="md-preview mx-auto max-w-3xl text-[15px]" dangerouslySetInnerHTML={{ __html: html }} />
             ) : (

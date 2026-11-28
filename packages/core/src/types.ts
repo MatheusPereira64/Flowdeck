@@ -18,6 +18,7 @@ export type Drawing = Jsonify<InferSelectModel<typeof s.drawings>>;
 export type DrawingSummary = Omit<Drawing, 'scene'>;
 export type PlanTree = Jsonify<InferSelectModel<typeof s.planTrees>>;
 export type PlanTreeSummary = Omit<PlanTree, 'nodes' | 'edges'> & { nodeCount: number; doneCount: number };
+export type CardComment = Jsonify<InferSelectModel<typeof s.cardComments>>;
 export type Document = Jsonify<InferSelectModel<typeof s.documents>>;
 export type DocumentSummary = Omit<Document, 'content'> & { excerpt: string };
 export type Agent = Jsonify<InferSelectModel<typeof s.agents>>;

@@ -61,7 +61,7 @@ export function ListView({ board, labels, cardFilter, onOpenCard }: Props) {
     });
 
   return (
-    <div className="h-full overflow-auto p-4">
+    <div className="h-full overflow-auto p-3 md:p-4">
       <div className="mb-3 flex items-center justify-end gap-2 text-sm">
         <span className="text-zinc-500">Ordenar por</span>
         <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="rounded-md border border-zinc-300 bg-transparent px-2 py-1 dark:border-zinc-700">
@@ -84,7 +84,8 @@ export function ListView({ board, labels, cardFilter, onOpenCard }: Props) {
             </button>
 
             {!collapsed.has(col.id) && (
-              <table className="w-full table-fixed text-sm">
+              <div className="overflow-x-auto">
+              <table className="w-full min-w-[760px] table-fixed text-sm">
                 <thead className="border-y border-zinc-200 text-left text-xs text-zinc-500 dark:border-zinc-800">
                   <tr>
                     <th className="px-3 py-1.5 font-medium">Nome</th>
@@ -192,6 +193,7 @@ export function ListView({ board, labels, cardFilter, onOpenCard }: Props) {
                   </tr>
                 </tbody>
               </table>
+              </div>
             )}
           </section>
         ))}

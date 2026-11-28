@@ -203,3 +203,5 @@ export const documentQuerySchema = z.object({
   tag: z.string().max(40).optional(),
   boardId: z.uuid().optional(),
 });
+
+export const commentSchema = z.object({ content: z.string().trim().min(1).max(10_000) });

@@ -50,7 +50,7 @@ export function ItemList<T extends Item>({
           </Button>
         }
       />
-      <div className="flex-1 overflow-y-auto p-6">
+      <div className="flex-1 overflow-y-auto p-3 md:p-6">
         {error ? (
           <ErrorBox error={error} />
         ) : items?.length === 0 ? (
@@ -63,13 +63,13 @@ export function ItemList<T extends Item>({
                   {item.name}
                 </Link>
                 {meta?.(item)}
-                <span className="text-xs text-zinc-500">{new Date(item.updatedAt).toLocaleString('pt-BR')}</span>
-                <button onClick={() => open({ mode: 'rename', item })} className="rounded p-1 opacity-0 hover:bg-zinc-100 group-hover:opacity-100 dark:hover:bg-zinc-800" aria-label="Renomear">
+                <span className="hidden text-xs text-zinc-500 sm:inline">{new Date(item.updatedAt).toLocaleString('pt-BR')}</span>
+                <button onClick={() => open({ mode: 'rename', item })} className="rounded p-1 opacity-100 hover:bg-zinc-100 md:opacity-0 md:group-hover:opacity-100 dark:hover:bg-zinc-800" aria-label="Renomear">
                   <Pencil className="size-3.5" />
                 </button>
                 <button
                   onClick={() => confirm(`Excluir "${item.name}"?`) && onDelete(item)}
-                  className="rounded p-1 text-red-500 opacity-0 hover:bg-red-500/10 group-hover:opacity-100"
+                  className="rounded p-1 text-red-500 opacity-100 hover:bg-red-500/10 md:opacity-0 md:group-hover:opacity-100"
                   aria-label="Excluir"
                 >
                   <Trash2 className="size-3.5" />

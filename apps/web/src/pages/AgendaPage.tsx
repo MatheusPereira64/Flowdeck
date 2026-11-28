@@ -53,7 +53,7 @@ export function AgendaPage() {
           </div>
         }
       />
-      <div className="flex-1 overflow-y-auto p-6">
+      <div className="flex-1 overflow-y-auto p-3 md:p-6">
         {agenda.error && <ErrorBox error={agenda.error} />}
         {agenda.data && groups.size === 0 && <EmptyState>Nenhum prazo nos próximos {days} dias. 🎉</EmptyState>}
         <div className="mx-auto max-w-3xl space-y-6">
@@ -63,9 +63,9 @@ export function AgendaPage() {
               <ul className="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
                 {cards.map((c) => (
                   <li key={c.id}>
-                    <Link to={`/boards/${c.boardId}`} className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
+                    <Link to={`/boards/${c.boardId}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-3 text-sm md:px-4 hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
                       <span className="size-2.5 shrink-0 rounded-sm" style={{ background: c.boardColor }} />
-                      <span className="flex-1 truncate font-medium">{c.title}</span>
+                      <span className="min-w-0 flex-1 basis-40 truncate font-medium">{c.title}</span>
                       <span className="hidden text-xs text-zinc-500 sm:inline">
                         {c.boardName} · {c.columnName}
                       </span>

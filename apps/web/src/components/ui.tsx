@@ -41,7 +41,7 @@ export function Modal({ open, onClose, title, children, wide }: {
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4 pt-[8vh]" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-2 pt-[4vh] sm:p-4 sm:pt-[8vh]" onMouseDown={onClose}>
       <div
         role="dialog"
         aria-modal="true"
@@ -54,7 +54,7 @@ export function Modal({ open, onClose, title, children, wide }: {
             <X className="size-4" />
           </button>
         </div>
-        <div className="p-5">{children}</div>
+        <div className="p-4 sm:p-5">{children}</div>
       </div>
     </div>
   );
@@ -98,12 +98,12 @@ export function ColorPicker({ value, onChange, allowNone }: {
 
 export function PageHeader({ title, subtitle, actions }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="flex items-center justify-between gap-4 border-b border-zinc-200 px-6 py-4 dark:border-zinc-800">
-      <div className="min-w-0">
+    <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-zinc-200 px-4 py-3 md:px-6 md:py-4 dark:border-zinc-800">
+      <div className="min-w-0 flex-1 basis-48">
         <h1 className="truncate text-lg font-semibold">{title}</h1>
         {subtitle && <p className="truncate text-sm text-zinc-500">{subtitle}</p>}
       </div>
-      <div className="flex shrink-0 items-center gap-2">{actions}</div>
+      {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
 }
