@@ -15,7 +15,8 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "mcp": "pnpm --filter @kanban/mcp start",
-    "bootstrap": "pnpm db:up && pnpm db:migrate && pnpm --filter @kanban/mcp build"
+    "bootstrap": "pnpm db:up && pnpm db:migrate && pnpm --filter @kanban/mcp build",
+    "db:seed:demo": "pnpm --filter @kanban/core db:seed:demo"
   },
   "devDependencies": {
     "concurrently": "^10.0.7",

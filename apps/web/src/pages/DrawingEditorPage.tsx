@@ -21,6 +21,7 @@ export function DrawingEditorPage() {
   const [state, setState] = useState<SaveState>('saved');
   const lastVersion = useRef<number | null>(null);
   const fitted = useRef(false);
+  const apiRef = useRef<Parameters<NonNullable<ComponentProps<typeof Excalidraw>['excalidrawAPI']>>[0] | null>(null);
 
   const { debounced: save } = useDebouncedCallback((scene: Record<string, unknown>) => {
     setState('saving');
@@ -35,6 +36,16 @@ export function DrawingEditorPage() {
     const version = elements.reduce((acc, el) => acc + el.version, 0) + Object.keys(files).length;
     if (lastVersion.current === null) {
       lastVersion.current = version;
+      // Primeira renderização com a cena carregada: enquadra todo o conteúdo (útil para desenhos do agente)
+      if (!fitted.current && elements.some((el) => !el.isDeleted)) {
+        fitted.current = true;
+        requestAnimationFrame(() =>
+          apiRef.current?.scrollToContent(
+            elements.filter((el) => !el.isDeleted),
+            { fitToViewport: true, viewportZoomFactor: 0.85, animate: false },
+          ),
+        );
+      }
       return;
     }
     if (version === lastVersion.current) return;
@@ -82,10 +93,7 @@ export function DrawingEditorPage() {
           theme={theme}
           langCode="pt-BR"
           excalidrawAPI={(xapi) => {
-            // Enquadra todo o conteúdo ao abrir (útil para desenhos criados pelo agente)
-            if (fitted.current || !(scene.elements ?? []).length) return;
-            fitted.current = true;
-            setTimeout(() => xapi.scrollToContent(undefined, { fitToViewport: true, viewportZoomFactor: 0.85, animate: false }), 80);
+            apiRef.current = xapi;
           }}
         />
       </div>

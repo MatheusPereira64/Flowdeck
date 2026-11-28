@@ -1,0 +1,56 @@
+# Roadmap do Flowdeck
+
+Organizado em etapas. Cada etapa entrega valor sozinha; a ordem prioriza o uso diário (rotina) antes de relatórios e infraestrutura.
+
+Legenda: ✅ pronto · 🚧 em andamento · ⏳ planejado
+
+## Já entregue (v0.1 – v0.5)
+
+- ✅ Quadros com Kanban, Lista e Calendário; card completo estilo Trello
+- ✅ Chat com agentes (texto e voz), perfis de agente e permissões por ferramenta
+- ✅ Documentos, árvores de planos e desenhos (o agente também desenha)
+- ✅ Servidor MCP com 31 ferramentas
+- ✅ Aparência personalizável, tutorial e layout responsivo
+
+## Etapa 1 — Rotina 🚧
+
+Objetivo: o Flowdeck lembrar e repetir as coisas por você.
+
+| Item | Descrição | Status |
+| --- | --- | --- |
+| Cards recorrentes | Repetir por dia, dias úteis, semana (dias escolhidos), mês ou intervalo. Ao concluir, cria a próxima ocorrência com o checklist zerado. Agentes podem definir recorrência. | 🚧 |
+| Visão "Meu dia" | Atrasados, hoje, em andamento e próximos dias de **todos** os quadros, com ações rápidas (concluir, adiar para amanhã) e "planejar meu dia com o agente". | ⏳ |
+| Lembretes | Notificações do navegador para prazos (no horário e com antecedência configurável) e um resumo diário. | ⏳ |
+
+## Etapa 2 — Agentes proativos ⏳
+
+| Item | Descrição |
+| --- | --- |
+| Rotinas de agente agendadas | Ex.: "Revisor semanal" toda sexta: resume o que avançou, aponta cards parados e sugere prioridades num documento. |
+| Streaming | Resposta e ações aparecendo em tempo real no chat (SSE). |
+| Confirmação de ações sensíveis | O agente propõe ("mover 5 cards", "excluir") e você aprova com um clique. |
+
+## Etapa 3 — Encontrar e anexar ⏳
+
+| Item | Descrição |
+| --- | --- |
+| Busca global (Ctrl+K) | Cards, documentos, árvores, desenhos e conversas + ações rápidas. |
+| Anexos | Imagens e PDFs em cards e documentos, com leitura pelo agente. |
+
+## Etapa 4 — Visão e automação ⏳
+
+| Item | Descrição |
+| --- | --- |
+| Dashboard | Concluídos por semana, tempo por coluna, cards parados, progresso das árvores. |
+| Automações | Regras "quando → então" (ex.: ao mover para Concluído, marcar o checklist). |
+| Dependências e subtarefas | "Bloqueado por", itens de checklist virando cards. |
+| Linha do tempo (Gantt) | Projetos com início e prazo numa linha do tempo. |
+
+## Etapa 5 — Infraestrutura ⏳
+
+| Item | Descrição |
+| --- | --- |
+| Backup e exportação | JSON/Markdown e backup automático do Postgres. |
+| Acesso pela rede de casa | Usar no celular com senha. |
+| Tempo real | Mudanças dos agentes aparecem na hora (SSE), sem polling. |
+| Testes e CI | Vitest nos serviços e ferramentas, Playwright nos fluxos principais, GitHub Actions. |

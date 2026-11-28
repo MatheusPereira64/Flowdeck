@@ -14,7 +14,8 @@
     "db:migrate": "tsx src/migrate.ts",
     "db:seed": "tsx src/seed.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "build": "echo \"core is consumed as source\""
+    "build": "echo \"core is consumed as source\"",
+    "db:seed:demo": "tsx src/seed-demo.ts"
   },
   "dependencies": {
     "dotenv": "^18.0.10",

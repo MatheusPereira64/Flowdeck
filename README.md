@@ -1,184 +1,234 @@
+<div align="center">
+
+<img src="apps/web/public/favicon.svg" width="72" alt="Flowdeck" />
+
 # Flowdeck
 
-Kanban **local** para organizar rotina, projetos e deveres pessoais, feito para ser operado **por você e pelos seus agentes de IA**.
+**Kanban local para rotina e projetos — operado por você e pelos seus agentes de IA.**
 
-- **Quadros** com colunas (status) e cards arrastáveis, prazos, prioridade, etiquetas, checklist, capa colorida e limite WIP
-- **3 visualizações por quadro**: Quadro (Kanban), **Lista** (tabela agrupada por status com edição inline) e **Calendário** (cronograma mensal: arraste para reagendar)
-- **Estilo Trello**: fundo por quadro (gradientes, cores ou imagem), capa nos cards e etiquetas coloridas
-- **Tela do card completa**: status, concluir, etiquetas, datas, prioridade, descrição em Markdown, checklist com progresso, comentários e histórico; menu ⋯ com Mover/Copiar (inclusive entre quadros), Criar template, Compartilhar link, Arquivar e Excluir
-- **Responsivo**: celular (navegação inferior + gaveta), tablet e desktop; arrastar cards no toque segurando o card
-- **Chat com agente** (com **voz**): descreva o que está pensando e o agente cria/move cards, monta árvores de planos e desenha no canvas
-- **Agentes configuráveis**: perfis com personalidade, modelo e permissões; conexões de IA (Anthropic/Ollama/OpenAI) configuradas pela interface com teste de conexão
-- **Tutorial de boas-vindas** que ensina a configurar tudo (reabra em Agentes → Abrir tutorial)
-- **Documentos**: projetos, esboços e anotações em Markdown com pré-visualização, tags, fixar e vínculo com quadros
-- **Aparência**: tema claro/escuro/sistema, cor de destaque, densidade e fundo padrão
-- **Agenda** com os prazos de todos os quadros (atrasados, hoje, próximos dias)
-- **Desenhos**: quadro branco com [Excalidraw](https://github.com/excalidraw/excalidraw) e salvamento automático
-- **Árvores de planos**: mapas de objetivos → etapas ([React Flow](https://reactflow.dev)), com status, notas, layout automático e vínculo com cards
-- **Servidor MCP** com 31 ferramentas, para Claude Desktop, Claude Code e outros clientes MCP consultarem e alterarem o Kanban
-- **API REST** documentada em Swagger
-- **Histórico** de ações, separando o que você fez do que cada agente fez
+Quadros estilo Trello, lista, calendário, documentos, árvores de planos e um quadro branco estilo Excalidraw.
+Fale ou escreva o que está pensando e o agente cria cards, organiza prazos, monta planos e desenha por você.
 
-## Stack
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB)
+![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_4-0EA5E9?logo=tailwindcss&logoColor=white)
+![Fastify](https://img.shields.io/badge/Fastify-000000?logo=fastify&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
+![Drizzle](https://img.shields.io/badge/Drizzle_ORM-C5F74F?logo=drizzle&logoColor=black)
+![MCP](https://img.shields.io/badge/Model_Context_Protocol-6366F1)
 
-| Camada | Tecnologia |
+<br />
+
+<img src="docs/screenshots/board-kanban.jpg" alt="Quadro Kanban com fundo em gradiente, etiquetas e capas coloridas" width="100%" />
+
+<sub><i>Local-first Kanban + docs + whiteboard app with built-in AI agents (Anthropic, Ollama or OpenAI) and an MCP server — UI in Portuguese.</i></sub>
+
+</div>
+
+---
+
+## Sumário
+
+- [Destaques](#destaques)
+- [Telas](#telas)
+- [Arquitetura](#arquitetura)
+- [Como rodar](#como-rodar)
+- [Agentes de IA](#agentes-de-ia)
+- [MCP: use o Flowdeck pelo Claude Desktop/Code](#mcp-use-o-flowdeck-pelo-claude-desktopcode)
+- [API REST](#api-rest)
+- [Decisões técnicas](#decisões-técnicas)
+- [Roadmap](#roadmap)
+
+## Destaques
+
+| | |
 | --- | --- |
-| Front | React 19, Vite, Tailwind CSS 4, TanStack Query, dnd-kit, Excalidraw, React Flow |
-| API | Fastify 5, Swagger/OpenAPI |
-| Agentes | `@modelcontextprotocol/sdk` (stdio) |
-| Dados | PostgreSQL 16 (Docker), Drizzle ORM, Zod |
-| Monorepo | pnpm workspaces, TypeScript |
+| 🗂️ **Quadros** | Kanban com arrastar e soltar (colunas e cards), **Lista** com edição inline e **Calendário** para reagendar arrastando. Fundo por quadro, capas, etiquetas, prioridades, prazos, checklist e limite WIP. |
+| 🃏 **Card completo** | Status, concluir, etiquetas, datas, descrição em Markdown, checklist com progresso, comentários e histórico. Mover/copiar entre quadros, templates e link compartilhável. |
+| 🤖 **Agentes de IA** | Chat com **voz** (pt-BR). Perfis de agente com personalidade, modelo e **permissões por ferramenta**. Conexões Anthropic, Ollama (local) ou OpenAI configuradas pela interface. |
+| 📄 **Documentos** | Projetos, esboços e notas em Markdown com pré-visualização, tags, fixar e vínculo com quadros. |
+| 🌳 **Árvores de planos** | Objetivos → etapas com status, notas, layout automático e vínculo com cards. |
+| ✏️ **Desenhos** | Quadro branco com Excalidraw, salvo automaticamente — e o agente também desenha (fluxogramas, mapas mentais, formas). |
+| 🔌 **MCP** | 31 ferramentas para Claude Desktop, Claude Code e outros clientes MCP. |
+| 🎨 **Personalização** | Tema claro/escuro, cor de destaque, densidade, tutorial de boas-vindas e layout **responsivo** (celular, tablet e desktop). |
+| 🔒 **Local-first** | Seus dados ficam no seu PostgreSQL local. Chaves de API nunca voltam para o navegador. Funciona offline (com Ollama). |
+
+## Telas
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/card-detail.jpg" alt="Detalhe do card" /><br /><sub><b>Card</b> — capa, etiquetas, datas, checklist, comentários e atividade (inclusive dos agentes)</sub></td>
+    <td width="50%"><img src="docs/screenshots/chat.jpg" alt="Chat com agente" /><br /><sub><b>Chat com agente</b> — cada ação vira um chip clicável; ditado por voz em pt-BR</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/board-list.jpg" alt="Visão de lista" /><br /><sub><b>Lista</b> — agrupada por status, com edição inline de status, prioridade e prazo</sub></td>
+    <td><img src="docs/screenshots/board-calendar.jpg" alt="Calendário" /><br /><sub><b>Calendário</b> — período início → prazo; arraste para reagendar</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/agents.jpg" alt="Agentes" /><br /><sub><b>Agentes</b> — perfis, conexões de IA, MCP e teste de voz</sub></td>
+    <td><img src="docs/screenshots/documents.jpg" alt="Documentos" /><br /><sub><b>Documentos</b> — Markdown com pré-visualização e salvamento automático</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/plan-tree.jpg" alt="Árvore de planos" /><br /><sub><b>Árvores de planos</b> — objetivos em etapas, com layout automático</sub></td>
+    <td><img src="docs/screenshots/drawing.jpg" alt="Desenho feito pelo agente" /><br /><sub><b>Desenhos</b> — fluxograma e mapa mental gerados pelo agente</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/board-light.jpg" alt="Tema claro" /><br /><sub><b>Tema claro</b> e fundos por quadro</sub></td>
+    <td><img src="docs/screenshots/appearance.jpg" alt="Aparência" /><br /><sub><b>Aparência</b> — tema, cor de destaque, densidade e fundos</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/onboarding.jpg" alt="Tutorial" /><br /><sub><b>Tutorial de boas-vindas</b> — ensina a conectar a IA, criar agentes e usar voz</sub></td>
+    <td><img src="docs/screenshots/mobile.jpg" alt="Celular" /><br /><sub><b>Celular</b> — navegação inferior, gaveta e card adaptado</sub></td>
+  </tr>
+</table>
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+  subgraph Clientes
+    WEB["apps/web<br/>React + Vite"]
+    CD["Claude Desktop /<br/>Claude Code"]
+  end
+  subgraph Servidores
+    API["apps/api<br/>Fastify + Swagger"]
+    MCP["apps/mcp<br/>servidor MCP (stdio)"]
+    AG["Agente do chat<br/>(loop de tool use)"]
+  end
+  CORE["packages/core<br/>schema · validação · serviços · ferramentas de agente"]
+  DB[(PostgreSQL)]
+  LLM["Anthropic / Ollama / OpenAI"]
+
+  WEB -->|REST /api| API
+  CD -->|MCP| MCP
+  API --> AG
+  AG <-->|tool use| LLM
+  API --> CORE
+  AG --> CORE
+  MCP --> CORE
+  CORE --> DB
+```
+
+A API, o MCP e o chat usam **a mesma camada de serviços e as mesmas ferramentas** (`packages/core`): regras como ordenação de cards, conclusão automática, validação e histórico valem igualmente para você e para os agentes.
 
 ```
 apps/
-  web/   → interface (Vite + React)      http://localhost:5173
-  api/   → API REST (Fastify)            http://localhost:3333/docs
-  mcp/   → servidor MCP para agentes (stdio)
+  web/   interface (React 19, Vite, Tailwind 4, TanStack Query, dnd-kit, Excalidraw, React Flow)
+  api/   API REST (Fastify 5) + agente do chat
+  mcp/   servidor MCP para agentes externos
 packages/
-  core/  → schema, migrations, validação e serviços (usado pela API e pelo MCP)
+  core/  schema Drizzle, migrations, Zod, serviços e ferramentas de agente
+docs/    capturas de tela e roadmap
 ```
-
-A API, o MCP e o Chat usam **a mesma camada de serviços e as mesmas ferramentas de agente** (`packages/core`), então as regras de negócio (posição dos cards, conclusão automática, validação, histórico) valem igualmente para você e para os agentes.
-
-## Requisitos
-
-- Node.js 22+
-- pnpm (`corepack enable` já ativa o pnpm)
-- Docker Desktop
 
 ## Como rodar
 
+**Requisitos:** Node.js 22+, pnpm (`npm install -g pnpm@10`) e Docker Desktop.
+
 ```bash
-cp .env.example .env        # no Windows (PowerShell): copy .env.example .env
+git clone https://github.com/MatheusPereira64/Flowdeck.git
+cd Flowdeck
+cp .env.example .env          # Windows (PowerShell): copy .env.example .env
 pnpm install
-pnpm bootstrap              # sobe o Postgres, aplica as migrations e compila o MCP
-pnpm db:seed                # (opcional) quadro e árvore de exemplo
-pnpm dev                    # API + web
+pnpm bootstrap                # sobe o Postgres (porta 5434), aplica migrations e compila o MCP
+pnpm db:seed:demo             # opcional: os dados de demonstração das capturas
+pnpm dev                      # API + web
 ```
 
-Depois, abra http://localhost:5173.
-
-O Postgres fica exposto na porta **5434** do host, para não conflitar com um Postgres que já esteja instalado. Os dados ficam no volume Docker `kanban_pgdata`.
-
-### Scripts
+Abra **http://localhost:5173** — o tutorial de boas-vindas guia o resto.
 
 | Script | O que faz |
 | --- | --- |
-| `pnpm dev` | API (watch) + front |
-| `pnpm db:up` / `pnpm db:down` | sobe/derruba o Postgres |
+| `pnpm dev` | API (watch) + interface |
+| `pnpm db:up` / `pnpm db:down` | sobe/derruba o Postgres (Docker) |
+| `pnpm db:migrate` | aplica as migrations (rode após atualizar o projeto) |
 | `pnpm db:generate` | gera migration após alterar `packages/core/src/schema.ts` |
-| `pnpm db:migrate` | aplica as migrations |
+| `pnpm db:seed` / `pnpm db:seed:demo` | dados de exemplo simples / completos |
 | `pnpm typecheck` / `pnpm build` | checagem de tipos / build de todos os pacotes |
 
-## Conectando seus agentes (MCP)
+Para atualizar: `git pull`, `pnpm install`, `pnpm db:migrate` e reinicie o `pnpm dev`.
 
-Compile o servidor com `pnpm --filter @kanban/mcp build` (o `pnpm bootstrap` já faz isso).
+## Agentes de IA
 
-**Claude Desktop**: adicione ao `claude_desktop_config.json` (veja `mcp.example.json`):
+Configure em **Agentes → Conexões de IA** (ou no tutorial). Clique em **Testar conexão** e **Salvar**.
+
+| Provedor | Quando usar | Como configurar |
+| --- | --- | --- |
+| **Anthropic (Claude)** | Mais confiável para encadear várias ações | API key em [console.anthropic.com](https://console.anthropic.com/settings/keys) |
+| **Ollama (local)** | Grátis, privado e offline | Instale em [ollama.com](https://ollama.com) e rode `ollama pull qwen2.5:7b` |
+| **OpenAI / compatível** | GPT, LM Studio, OpenRouter... | Endereço + API key |
+
+Em **Meus agentes**, crie perfis (ex.: *Planejador*, *Secretária da rotina*, *Desenhista*) com instruções próprias, modelo e **quais ferramentas cada um pode usar**. No chat, escolha o agente no topo da conversa.
+
+**Voz:** clique no microfone e fale — o ditado usa a Web Speech API do Chrome/Edge (pt-BR). "Ler respostas em voz alta" usa a síntese de voz do navegador.
+
+> As chaves ficam no seu banco local e a API nunca as devolve (só uma versão mascarada). Também é possível configurar pelo `.env` — a interface tem prioridade.
+
+## MCP: use o Flowdeck pelo Claude Desktop/Code
+
+Em **Agentes → Agentes externos (MCP)** o app gera a configuração com o caminho certo do seu computador e um botão de copiar. Exemplo:
 
 ```json
 {
   "mcpServers": {
     "flowdeck": {
       "command": "node",
-      "args": ["F:\\Kanban Local\\apps\\mcp\\dist\\index.js"],
-      "env": {
-        "DATABASE_URL": "postgres://kanban:kanban@localhost:5434/kanban",
-        "KANBAN_AGENT_NAME": "claude"
-      }
+      "args": ["C:\\caminho\\para\\Flowdeck\\apps\\mcp\\dist\\index.js"],
+      "env": { "DATABASE_URL": "postgres://kanban:kanban@localhost:5434/kanban", "KANBAN_AGENT_NAME": "claude" }
     }
   }
 }
 ```
 
-**Claude Code**:
+Claude Code: `claude mcp add flowdeck -- node "<caminho>/apps/mcp/dist/index.js"`
 
-```bash
-claude mcp add flowdeck -e KANBAN_AGENT_NAME=claude-code -- node "F:\Kanban Local\apps\mcp\dist\index.js"
-```
+<details>
+<summary><b>Ferramentas disponíveis (31)</b></summary>
 
-`KANBAN_AGENT_NAME` identifica o agente no histórico (`agent:claude`). O MCP acessa o banco direto, então basta o Postgres estar de pé. A interface reflete as mudanças dos agentes em até 5 segundos.
+| Quadros | Cards | Árvores | Desenhos | Documentos |
+| --- | --- | --- | --- | --- |
+| `list_boards` | `create_card` | `list_plan_trees` | `list_drawings` | `list_documents` |
+| `get_board` | `get_card` | `get_plan_tree` | `draw_flowchart` | `read_document` |
+| `create_board` | `update_card` | `create_plan_tree` (com `outline`) | `draw_mindmap` | `create_document` |
+| `update_board` (cor/fundo) | `move_card` (entre quadros) | `add_plan_node` | `draw_shapes` | `update_document` |
+| `create_column` | `duplicate_card` | `update_plan_node` | | |
+| `create_label` | `complete_card` | | | |
+| `recent_activity` | `comment_card` | | | |
+| | `toggle_checklist_item` | | | |
+| | `search_cards`, `upcoming_deadlines` | | | |
+| | `delete_card` (destrutiva) | | | |
 
-### Ferramentas
+Quadros e colunas podem ser referenciados **por nome**. Cada ação fica no histórico com o autor (`agent:claude`, `agent:planejador`...).
 
-| Quadros | Cards | Árvores de planos | Desenhos |
-| --- | --- | --- | --- |
-| `list_boards` | `create_card` | `list_plan_trees` | `list_drawings` |
-| `get_board` | `update_card` | `get_plan_tree` | `draw_flowchart` |
-| `create_board` | `move_card` | `create_plan_tree` (com `outline`) | `draw_mindmap` |
-| `update_board` (cor/fundo) | `complete_card` | `add_plan_node` | `draw_shapes` |
-| `create_column` | `toggle_checklist_item` | `update_plan_node` | |
-| `create_label` | `delete_card` | | |
-| `recent_activity` | `search_cards` | | |
-| | `upcoming_deadlines` | | |
-| | `get_card`, `comment_card`, `duplicate_card` | | |
-
-Documentos: `list_documents`, `read_document`, `create_document`, `update_document` (com `append`).
-
-Quadros e colunas podem ser referenciados **por nome**, sem diferenciar maiúsculas de minúsculas (ex.: `board: "rotina pessoal"`, `column: "Fazendo"`), o que facilita para os agentes.
-
-Exemplos do que pedir ao agente:
-- "Quais são meus prazos desta semana?"
-- "Crie um card 'Renovar CNH' no quadro Rotina pessoal com prazo dia 15, prioridade alta"
-- "Monte uma árvore de planos para eu aprender agentes de IA, com 3 etapas e subetapas"
-
-## Chat com agente (texto e voz)
-
-A aba **Chat** conversa com um LLM que usa as mesmas ferramentas do MCP.
-
-**Jeito mais fácil:** abra **Agentes → Conexões de IA**, escolha o provedor, clique em **Testar conexão** e **Salvar**. O tutorial inicial faz isso com você. As chaves ficam no seu banco local e nunca são exibidas de volta.
-
-Em **Agentes → Meus agentes** você cria perfis (ex.: Planejador, Secretária da rotina, Desenhista) com instruções próprias, modelo e quais ferramentas cada um pode usar; no chat, escolha o agente no topo da conversa.
-
-Também dá para configurar pelo `.env` (a interface tem prioridade sobre ele):
-
-**Opção A — Anthropic (mais confiável para encadear ações)**
-```env
-LLM_PROVIDER=anthropic
-ANTHROPIC_API_KEY=sk-ant-...
-ANTHROPIC_MODEL=claude-sonnet-5-5
-```
-
-**Opção B — Ollama local (grátis, offline)**
-1. Instale em https://ollama.com e baixe um modelo com suporte a ferramentas: `ollama pull qwen2.5:7b`
-2. No `.env`:
-```env
-LLM_PROVIDER=ollama
-OLLAMA_MODEL=qwen2.5:7b
-```
-
-O cabeçalho do chat mostra o provedor ativo; se algo estiver faltando, aparece um aviso com o motivo.
-
-**Voz**: clique no microfone e fale. O ditado usa a Web Speech API do **Chrome/Edge** (pt-BR); com "Enviar ao parar de falar" ligado, a mensagem vai sozinha. "Ler respostas em voz alta" usa a síntese de voz do navegador.
-
-Cada ação do agente aparece como um chip na resposta (clique para abrir o card/árvore/desenho) e fica registrada no histórico do quadro como `agent:chat`.
+</details>
 
 ## API REST
 
-Documentação interativa em http://localhost:3333/docs.
-
-Agentes que usam a REST podem se identificar no histórico com o header `X-Actor: agent:nome`.
+Documentação interativa (Swagger) em **http://localhost:3333/docs**. Integrações podem se identificar no histórico com o header `X-Actor: agent:nome`.
 
 ```bash
-curl http://localhost:3333/api/cards?overdue=true
+curl "http://localhost:3333/api/cards?overdue=true"
 curl -X POST http://localhost:3333/api/cards/<id>/move \
   -H "content-type: application/json" -H "x-actor: agent:script" \
   -d '{"columnId":"<coluna>","index":0}'
 ```
 
-## Decisões de arquitetura
+## Decisões técnicas
 
-- **Ordenação com fractional indexing** (`position` double): mover um card altera só uma linha. Quando o espaço entre dois vizinhos se esgota, a coluna é renumerada automaticamente.
-- **Coluna "concluído"** (`isDone`): ao entrar nela, o card recebe `completedAt`. A agenda e as buscas ignoram cards concluídos.
-- **Cenas do Excalidraw e árvores em JSONB**: são lidas e gravadas inteiras pelo editor, então não vale normalizar.
-- **Sem autenticação**: a API escuta apenas em `127.0.0.1`. Não exponha a porta na rede sem adicionar autenticação.
+- **Fractional indexing** (`position` double) para ordenar cards e colunas: mover altera uma linha; quando o espaço entre vizinhos acaba, a coluna é renumerada.
+- **Uma camada de ferramentas para todos os agentes** (`packages/core/src/agent/tools.ts`): o MCP e o chat registram exatamente as mesmas funções, validadas com Zod e convertidas para JSON Schema.
+- **Loop de tool use sem SDK**: chamadas HTTP diretas às APIs da Anthropic e compatíveis com OpenAI, com limite de passos e erros devolvidos ao modelo (em vez de derrubar a conversa).
+- **Desenhos gerados no servidor**: o agente cria elementos mínimos do Excalidraw (caixas, setas ligadas, textos) que o editor completa ao abrir.
+- **Cenas e árvores em JSONB**: lidas e gravadas inteiras pelo editor; não vale normalizar.
+- **Sem autenticação por design**: a API escuta só em `127.0.0.1`. Não exponha a porta sem adicionar autenticação.
 
 ## Roadmap
 
-- [x] Comando por voz e chat com agente (Anthropic / Ollama / OpenAI)
-- [x] Ferramentas de desenho para o agente (fluxograma, mapa mental, formas)
-- [ ] Respostas do agente em streaming (SSE)
-- [ ] Ditado offline com Whisper local
-- [ ] Atualização em tempo real via SSE (hoje a interface consulta a cada 5 s)
-- [ ] Cards recorrentes (rotinas diárias/semanais)
-- [ ] Testes automatizados (Vitest) e CI
+As próximas etapas estão em [`docs/ROADMAP.md`](docs/ROADMAP.md): cards recorrentes, visão "Meu dia", lembretes, agente revisor semanal, streaming, busca global, automações, dashboard, backup e mais.
+
+---
+
+<div align="center">
+<sub>Feito por <a href="https://github.com/MatheusPereira64">Matheus Pereira</a> · <a href="https://matheuspereira64.github.io/Portfolio/">Portfólio</a></sub>
+</div>
