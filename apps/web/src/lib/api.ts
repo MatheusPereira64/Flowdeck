@@ -66,6 +66,10 @@ export type MyDay = {
 };
 export type RoutineInput = { name: string; agentId?: string | null; prompt: string; schedule: RoutineSchedule; output?: 'document' | 'conversation'; enabled?: boolean };
 export type RoutineTemplate = { key: string; name: string; prompt: string; schedule: RoutineSchedule; output: 'document' | 'conversation'; scheduleText: string };
+export type StreamEvent =
+  | { type: 'text'; delta: string }
+  | { type: 'tool_start'; id: string; name: string; args: Record<string, unknown> }
+  | { type: 'tool_end'; id: string; name: string; ok: boolean; summary: string };
 export type CardTemplate = { id: string; name: string; title: string; description: string; priority: Card['priority']; color: string | null; checklist: Card['checklist']; createdAt: string };
 export type ToolInfo = { name: string; description: string; label: string; group: string; destructive?: boolean };
 export type AgentInput = Partial<Pick<Agent, 'description' | 'color' | 'emoji' | 'provider' | 'model' | 'instructions' | 'tools' | 'isDefault'>> & { name: string };
@@ -202,6 +206,41 @@ export const api = {
     create: (agentId?: string | null) => post<ChatConversation>('/chat/conversations', agentId ? { agentId } : {}),
     update: (id: string, c: { title?: string; agentId?: string | null }) => patch<ChatConversation>(`/chat/conversations/${id}`, c),
     remove: (id: string) => del(`/chat/conversations/${id}`),
+    /** Streaming (SSE): chama onEvent com text/tool_start/tool_end e resolve com as mensagens salvas. */
+    stream: async (id: string, content: string, onEvent: (e: StreamEvent) => void) => {
+      const res = await fetch(`/api/chat/conversations/${id}/stream`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ content, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+      });
+      if (!res.ok || !res.body) {
+        const data = (await res.json().catch(() => null)) as { message?: string } | null;
+        throw new ApiError(res.status, data?.message ?? res.statusText, data);
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      let done: { userMessage: ChatMessage; assistantMessage: ChatMessage } | null = null;
+      for (;;) {
+        const { value, done: end } = await reader.read();
+        if (end) break;
+        buf += decoder.decode(value, { stream: true });
+        let i: number;
+        while ((i = buf.indexOf('\n\n')) >= 0) {
+          const chunk = buf.slice(0, i);
+          buf = buf.slice(i + 2);
+          for (const line of chunk.split('\n')) {
+            if (!line.startsWith('data:')) continue;
+            const ev = JSON.parse(line.slice(5)) as StreamEvent | { type: 'done'; userMessage: ChatMessage; assistantMessage: ChatMessage } | { type: 'error'; message: string };
+            if (ev.type === 'done') done = ev;
+            else if (ev.type === 'error') throw new ApiError(500, ev.message);
+            else onEvent(ev);
+          }
+        }
+      }
+      if (!done) throw new ApiError(500, 'A conexão foi encerrada antes do fim da resposta');
+      return done;
+    },
     send: (id: string, content: string) =>
       post<{ userMessage: ChatMessage; assistantMessage: ChatMessage }>(`/chat/conversations/${id}/messages`, {
         content,

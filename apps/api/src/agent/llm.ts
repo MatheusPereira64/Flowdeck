@@ -36,99 +36,254 @@ async function execTool(name: string, args: Record<string, unknown>, ctx: ToolCo
   }
 }
 
-async function postJson(url: string, body: unknown, headers: Record<string, string>) {
+type Emit = (e: AgentEvent) => void;
+
+async function openStream(url: string, body: unknown, headers: Record<string, string>) {
   let res: Response;
   try {
-    res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(120_000) });
+    res = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'text/event-stream', ...headers },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(180_000),
+    });
   } catch (err) {
     throw new Error(`Não foi possível conectar ao LLM (${url}): ${err instanceof Error ? err.message : err}`);
   }
-  const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
   if (!res.ok) {
-    const e = data?.error as { message?: string } | string | undefined;
+    const data = (await res.json().catch(() => null)) as { error?: { message?: string } | string } | null;
+    const e = data?.error;
     throw new Error(`LLM respondeu ${res.status}: ${typeof e === 'string' ? e : (e?.message ?? res.statusText)}`);
   }
-  return data!;
+  return res;
 }
 
-// ---------- Anthropic (Messages API) ----------
+/** Lê um corpo SSE e entrega cada `data:` como JSON. */
+async function readSse(res: Response, onData: (json: Record<string, unknown>) => void) {
+  const reader = res.body!.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    let idx: number;
+    while ((idx = buf.search(/\r?\n\r?\n/)) >= 0) {
+      const chunk = buf.slice(0, idx);
+      buf = buf.slice(idx).replace(/^\r?\n\r?\n/, '');
+      for (const line of chunk.split(/\r?\n/)) {
+        if (!line.startsWith('data:')) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === '[DONE]') continue;
+        try {
+          onData(JSON.parse(payload) as Record<string, unknown>);
+        } catch {
+          /* linha incompleta/ruído: ignora */
+        }
+      }
+    }
+  }
+}
+
+const isJson = (res: Response) => (res.headers.get('content-type') ?? '').includes('application/json');
+
+/** Junta textos de passos diferentes com uma linha em branco, emitindo os deltas. */
+function textCollector(emit?: Emit) {
+  const parts: string[] = [];
+  let current = '';
+  return {
+    delta(t: string) {
+      if (!t) return;
+      if (!current && parts.length) emit?.({ type: 'text', delta: '\n\n' });
+      current += t;
+      emit?.({ type: 'text', delta: t });
+    },
+    endStep() {
+      if (current.trim()) parts.push(current.trim());
+      current = '';
+    },
+    result: () => parts.join('\n\n'),
+  };
+}
+
+async function runTool(
+  id: string,
+  name: string,
+  args: Record<string, unknown>,
+  ctx: ToolContext,
+  log: ToolCallLog[],
+  allowed: Set<string>,
+  emit?: Emit,
+) {
+  emit?.({ type: 'tool_start', id, name, args });
+  const r = await execTool(name, args, ctx, log, allowed);
+  const last = log.at(-1)!;
+  emit?.({ type: 'tool_end', id, name, ok: r.ok, summary: last.summary });
+  return r;
+}
+
+// ---------- Anthropic (Messages API, streaming) ----------
 type AnthropicBlock =
   | { type: 'text'; text: string }
   | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
   | { type: 'tool_result'; tool_use_id: string; content: string; is_error?: boolean };
 
-async function runAnthropic(cfg: Extract<LlmConfig, { provider: 'anthropic' }>, system: string, history: HistoryMessage[], ctx: ToolContext, toolset: AgentTool[]): Promise<AgentResult> {
+async function runAnthropic(
+  cfg: Extract<LlmConfig, { provider: 'anthropic' }>,
+  system: string,
+  history: HistoryMessage[],
+  ctx: ToolContext,
+  toolset: AgentTool[],
+  emit?: Emit,
+): Promise<AgentResult> {
   const allowed = new Set(toolset.map((t) => t.name));
   const tools = toolset.map((t) => ({ name: t.name, description: t.description, input_schema: toolJsonSchema(t) }));
   const messages: { role: 'user' | 'assistant'; content: string | AnthropicBlock[] }[] = history.map((m) => ({ role: m.role, content: m.content }));
   const log: ToolCallLog[] = [];
-  const texts: string[] = [];
+  const text = textCollector(emit);
+  const base = (process.env.ANTHROPIC_BASE_URL ?? 'https://api.anthropic.com').replace(/\/$/, '');
 
   for (let step = 0; step < MAX_STEPS; step++) {
-    const data = await postJson(
-      'https://api.anthropic.com/v1/messages',
-      { model: cfg.model, max_tokens: 4096, system, ...(tools.length ? { tools } : {}), messages },
+    const res = await openStream(
+      `${base}/v1/messages`,
+      { model: cfg.model, max_tokens: 4096, system, stream: true, ...(tools.length ? { tools } : {}), messages },
       { 'x-api-key': cfg.apiKey, 'anthropic-version': '2023-06-01' },
     );
-    const content = (data.content ?? []) as AnthropicBlock[];
-    for (const b of content) if (b.type === 'text' && b.text.trim()) texts.push(b.text.trim());
+    const blocks: ({ type: 'text'; text: string } | { type: 'tool_use'; id: string; name: string; json: string })[] = [];
+    let stopReason: string | undefined;
+    if (isJson(res)) {
+      const data = (await res.json()) as { content?: AnthropicBlock[]; stop_reason?: string };
+      stopReason = data.stop_reason;
+      for (const b of data.content ?? []) {
+        if (b.type === 'text') {
+          text.delta(b.text);
+          blocks.push({ type: 'text', text: b.text });
+        } else if (b.type === 'tool_use') blocks.push({ type: 'tool_use', id: b.id, name: b.name, json: JSON.stringify(b.input ?? {}) });
+      }
+    } else {
+      await readSse(res, (ev) => {
+        const t = ev.type as string;
+        if (t === 'content_block_start') {
+          const cb = ev.content_block as { type: string; id?: string; name?: string; text?: string };
+          blocks[ev.index as number] = cb.type === 'tool_use' ? { type: 'tool_use', id: cb.id!, name: cb.name!, json: '' } : { type: 'text', text: cb.text ?? '' };
+          if (cb.type === 'text' && cb.text) text.delta(cb.text);
+        } else if (t === 'content_block_delta') {
+          const d = ev.delta as { type: string; text?: string; partial_json?: string };
+          const b = blocks[ev.index as number];
+          if (d.type === 'text_delta' && b?.type === 'text') {
+            b.text += d.text ?? '';
+            text.delta(d.text ?? '');
+          } else if (d.type === 'input_json_delta' && b?.type === 'tool_use') b.json += d.partial_json ?? '';
+        } else if (t === 'message_delta') {
+          stopReason = (ev.delta as { stop_reason?: string }).stop_reason ?? stopReason;
+        } else if (t === 'error') {
+          throw new Error(`LLM: ${(ev.error as { message?: string })?.message ?? 'erro no streaming'}`);
+        }
+      });
+    }
+    text.endStep();
+    const content: AnthropicBlock[] = blocks.filter(Boolean).map((b) => {
+      if (b.type === 'text') return { type: 'text', text: b.text };
+      let input: Record<string, unknown> = {};
+      try {
+        input = b.json ? (JSON.parse(b.json) as Record<string, unknown>) : {};
+      } catch {
+        /* JSON incompleto: a validação da ferramenta reporta o erro */
+      }
+      return { type: 'tool_use', id: b.id, name: b.name, input };
+    });
     const uses = content.filter((b): b is Extract<AnthropicBlock, { type: 'tool_use' }> => b.type === 'tool_use');
-    if (data.stop_reason !== 'tool_use' || uses.length === 0) break;
+    if (stopReason !== 'tool_use' || uses.length === 0) break;
     messages.push({ role: 'assistant', content });
     const results: AnthropicBlock[] = [];
     for (const u of uses) {
-      const r = await execTool(u.name, u.input ?? {}, ctx, log, allowed);
+      const r = await runTool(u.id, u.name, u.input, ctx, log, allowed, emit);
       results.push({ type: 'tool_result', tool_use_id: u.id, content: r.content, is_error: !r.ok });
     }
     messages.push({ role: 'user', content: results });
   }
-  return { text: texts.join('\n\n') || 'Pronto.', toolCalls: log };
+  return { text: text.result() || 'Pronto.', toolCalls: log };
 }
 
-// ---------- OpenAI-compatível (Ollama / OpenAI) ----------
-type OaMessage = {
-  role: 'system' | 'user' | 'assistant' | 'tool';
-  content: string | null;
-  tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[];
-  tool_call_id?: string;
-};
+// ---------- OpenAI-compatível (Ollama / OpenAI, streaming) ----------
+type OaToolCall = { id: string; type: 'function'; function: { name: string; arguments: string } };
+type OaMessage = { role: 'system' | 'user' | 'assistant' | 'tool'; content: string | null; tool_calls?: OaToolCall[]; tool_call_id?: string };
 
-async function runOpenAi(cfg: Extract<LlmConfig, { provider: 'openai-compatible' }>, system: string, history: HistoryMessage[], ctx: ToolContext, toolset: AgentTool[]): Promise<AgentResult> {
+async function runOpenAi(
+  cfg: Extract<LlmConfig, { provider: 'openai-compatible' }>,
+  system: string,
+  history: HistoryMessage[],
+  ctx: ToolContext,
+  toolset: AgentTool[],
+  emit?: Emit,
+): Promise<AgentResult> {
   const allowed = new Set(toolset.map((t) => t.name));
   const tools = toolset.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: toolJsonSchema(t) } }));
   const messages: OaMessage[] = [{ role: 'system', content: system }, ...history.map((m) => ({ role: m.role, content: m.content }))];
   const log: ToolCallLog[] = [];
-  let finalText = '';
+  const text = textCollector(emit);
 
   for (let step = 0; step < MAX_STEPS; step++) {
-    const data = await postJson(
+    const res = await openStream(
       `${cfg.baseUrl}/chat/completions`,
-      { model: cfg.model, messages, ...(tools.length ? { tools } : {}), temperature: 0.2 },
+      { model: cfg.model, messages, stream: true, ...(tools.length ? { tools } : {}), temperature: 0.2 },
       cfg.apiKey ? { authorization: `Bearer ${cfg.apiKey}` } : {},
     );
-    const msg = (data.choices as { message: OaMessage }[] | undefined)?.[0]?.message;
-    if (!msg) throw new Error('Resposta do LLM sem mensagem');
-    if (msg.content?.trim()) finalText = msg.content.trim();
-    if (!msg.tool_calls?.length) break;
-    messages.push({ role: 'assistant', content: msg.content ?? '', tool_calls: msg.tool_calls });
-    for (const call of msg.tool_calls) {
+    let content = '';
+    const calls: OaToolCall[] = [];
+    if (isJson(res)) {
+      const data = (await res.json()) as { choices?: { message: OaMessage }[] };
+      const msg = data.choices?.[0]?.message;
+      if (!msg) throw new Error('Resposta do LLM sem mensagem');
+      content = msg.content ?? '';
+      text.delta(content);
+      calls.push(...(msg.tool_calls ?? []));
+    } else {
+      await readSse(res, (ev) => {
+        const delta = (ev.choices as { delta?: { content?: string; tool_calls?: { index: number; id?: string; function?: { name?: string; arguments?: string } }[] } }[] | undefined)?.[0]
+          ?.delta;
+        if (!delta) return;
+        if (delta.content) {
+          content += delta.content;
+          text.delta(delta.content);
+        }
+        for (const tc of delta.tool_calls ?? []) {
+          const c = (calls[tc.index] ??= { id: tc.id ?? `call_${tc.index}`, type: 'function', function: { name: '', arguments: '' } });
+          if (tc.id) c.id = tc.id;
+          if (tc.function?.name) c.function.name += tc.function.name;
+          if (tc.function?.arguments) c.function.arguments += tc.function.arguments;
+        }
+      });
+    }
+    text.endStep();
+    const toolCalls = calls.filter(Boolean);
+    if (!toolCalls.length) break;
+    messages.push({ role: 'assistant', content, tool_calls: toolCalls });
+    for (const call of toolCalls) {
       let args: Record<string, unknown> = {};
       try {
         args = call.function.arguments ? (JSON.parse(call.function.arguments) as Record<string, unknown>) : {};
       } catch {
         /* argumentos inválidos: a validação da ferramenta reporta o erro */
       }
-      const r = await execTool(call.function.name, args, ctx, log, allowed);
+      const r = await runTool(call.id, call.function.name, args, ctx, log, allowed, emit);
       messages.push({ role: 'tool', tool_call_id: call.id, content: r.content });
     }
   }
-  return { text: finalText || 'Pronto.', toolCalls: log };
+  return { text: text.result() || 'Pronto.', toolCalls: log };
 }
 
-/** `allowedTools` vazio = todas as ferramentas. */
-export function runAgent(cfg: LlmConfig, system: string, history: HistoryMessage[], ctx: ToolContext, allowedTools: string[] = [], _onEvent?: (e: AgentEvent) => void) {
+/** `allowedTools` vazio = todas as ferramentas. `onEvent` recebe texto e ferramentas em tempo real. */
+export function runAgent(
+  cfg: LlmConfig,
+  system: string,
+  history: HistoryMessage[],
+  ctx: ToolContext,
+  allowedTools: string[] = [],
+  onEvent?: Emit,
+) {
   const toolset = allowedTools.length ? agentTools.filter((t) => allowedTools.includes(t.name)) : agentTools;
-  return cfg.provider === 'anthropic' ? runAnthropic(cfg, system, history, ctx, toolset) : runOpenAi(cfg, system, history, ctx, toolset);
+  return cfg.provider === 'anthropic' ? runAnthropic(cfg, system, history, ctx, toolset, onEvent) : runOpenAi(cfg, system, history, ctx, toolset, onEvent);
 }
 
 export function buildSystemPrompt(timezone: string, agent?: { name: string; instructions: string }) {

@@ -28,7 +28,7 @@ Objetivo: o Flowdeck lembrar e repetir as coisas por você.
 | Item | Descrição |
 | --- | --- |
 | Rotinas de agente agendadas ✅ | Ex.: "Revisão semanal" toda sexta: resume o que avançou, aponta cards parados e sugere prioridades num documento. Modelos: Revisão semanal, Plano do dia, Faxina de atrasados. |
-| Streaming | Resposta e ações aparecendo em tempo real no chat (SSE). |
+| Streaming ✅ | Resposta e ações aparecendo em tempo real no chat (SSE), para Anthropic e provedores compatíveis com OpenAI. |
 | Confirmação de ações sensíveis | O agente propõe ("mover 5 cards", "excluir") e você aprova com um clique. |
 
 ## Etapa 3 — Encontrar e anexar ⏳

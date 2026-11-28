@@ -45,6 +45,40 @@ export const chatRoutes: FastifyPluginAsync = async (app) => {
     return reply.status(204).send();
   });
 
+  /**
+   * Versão em streaming (Server-Sent Events): envia `text`, `tool_start`, `tool_end` em tempo real
+   * e, no fim, `done` com as mensagens salvas. Se o cliente desconectar, o turno continua e é salvo.
+   */
+  app.post('/chat/conversations/:id/stream', opts, async (req, reply) => {
+    const { id } = uuidParam.parse(req.params);
+    const { content, timezone } = sendMessageSchema.parse(req.body);
+    await getConversation(db, id); // 404 antes de abrir o stream
+    reply.hijack();
+    const raw = reply.raw;
+    raw.writeHead(200, {
+      'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-cache, no-transform',
+      connection: 'keep-alive',
+      'x-accel-buffering': 'no',
+      'access-control-allow-origin': (req.headers.origin as string | undefined) ?? '*',
+    });
+    let open = true;
+    raw.on('close', () => (open = false));
+    const send = (data: unknown) => open && raw.write(`data: ${JSON.stringify(data)}\n\n`);
+    const ping = setInterval(() => open && raw.write(': ping\n\n'), 15_000);
+    try {
+      const { userMessage, assistantMessage, error } = await runConversationTurn(db, id, content, { timezone, onEvent: send });
+      if (error) req.log.error(error);
+      send({ type: 'done', userMessage, assistantMessage });
+    } catch (err) {
+      req.log.error(err);
+      send({ type: 'error', message: err instanceof Error ? err.message : 'Erro inesperado' });
+    } finally {
+      clearInterval(ping);
+      if (open) raw.end();
+    }
+  });
+
   /** Envia uma mensagem e roda o agente da conversa (com ferramentas) até a resposta final. */
   app.post('/chat/conversations/:id/messages', opts, async (req) => {
     const { id } = uuidParam.parse(req.params);

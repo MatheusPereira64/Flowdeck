@@ -77,6 +77,8 @@ export function ChatPage() {
   const [input, setInput] = useState('');
   const [prefs, setPrefs] = useState(loadPrefs);
   const [pending, setPending] = useState<string | null>(null);
+  // Resposta chegando em tempo real (streaming)
+  const [live, setLive] = useState<{ text: string; tools: (ToolCallLog & { id: string; running: boolean })[] }>({ text: '', tools: [] });
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -107,17 +109,27 @@ export function ChatPage() {
   const send = useMutation({
     mutationFn: async (text: string) => {
       const convId = id ?? (await api.chat.create(agent?.id)).id;
-      const res = await api.chat.send(convId, text);
+      setLive({ text: '', tools: [] });
+      const res = await api.chat.stream(convId, text, (e) =>
+        setLive((l) => {
+          if (e.type === 'text') return { ...l, text: l.text + e.delta };
+          if (e.type === 'tool_start') return { ...l, tools: [...l.tools, { id: e.id, name: e.name, args: e.args, ok: true, summary: '', running: true }] };
+          return { ...l, tools: l.tools.map((t) => (t.id === e.id ? { ...t, ok: e.ok, summary: e.summary, running: false } : t)) };
+        }),
+      );
       return { convId, res };
     },
     onMutate: (text) => setPending(text),
-    onSuccess: ({ convId, res }) => {
+    onSuccess: async ({ convId, res }) => {
       if (prefs.readAloud) speak(res.assistantMessage.content);
-      // O agente pode ter mudado qualquer coisa: atualiza tudo
-      qc.invalidateQueries();
       if (convId !== id) navigate(`/chat/${convId}`, { replace: true });
+      // O agente pode ter mudado qualquer coisa: atualiza tudo (espera a conversa recarregar antes de esconder o "ao vivo")
+      await qc.invalidateQueries();
     },
-    onSettled: () => setPending(null),
+    onSettled: () => {
+      setPending(null);
+      setLive({ text: '', tools: [] });
+    },
   });
 
   const submit = (text: string) => {
@@ -231,9 +243,17 @@ export function ChatPage() {
           {pending && (
             <>
               <Message message={{ id: 'p', role: 'user', content: pending, toolCalls: [], conversationId: '', createdAt: '' }} />
-              <div className="flex items-center gap-2 text-sm text-zinc-500">
-                <Loader2 className="size-4 animate-spin" /> Pensando e executando...
-              </div>
+              {live.text || live.tools.length ? (
+                <Message
+                  agent={agent}
+                  live
+                  message={{ id: 'live', role: 'assistant', content: live.text, toolCalls: live.tools, conversationId: '', createdAt: '' }}
+                />
+              ) : (
+                <div className="flex items-center gap-2 text-sm text-zinc-500">
+                  <Loader2 className="size-4 animate-spin" /> Pensando...
+                </div>
+              )}
             </>
           )}
           {send.error && <p className="text-sm text-red-500">{send.error.message}</p>}
@@ -316,7 +336,7 @@ export function ChatPage() {
   );
 }
 
-function Message({ message, agent }: { message: ChatMessage; agent?: Agent }) {
+function Message({ message, agent, live }: { message: ChatMessage & { toolCalls: (ToolCallLog & { running?: boolean })[] }; agent?: Agent; live?: boolean }) {
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
@@ -348,7 +368,7 @@ function Message({ message, agent }: { message: ChatMessage; agent?: Agent }) {
                   }`}
                   title={t.ok ? t.summary : `Falhou: ${t.summary}`}
                 >
-                  {t.ok ? <Check className="size-3" /> : <X className="size-3" />}
+                  {'running' in t && t.running ? <Loader2 className="size-3 animate-spin" /> : t.ok ? <Check className="size-3" /> : <X className="size-3" />}
                   <span className="truncate">
                     {TOOL_LABEL[t.name] ?? t.name}
                     {detail && `: ${detail}`}
@@ -365,7 +385,10 @@ function Message({ message, agent }: { message: ChatMessage; agent?: Agent }) {
             })}
           </div>
         )}
-        <div className="text-sm leading-relaxed whitespace-pre-wrap">{message.content}</div>
+        <div className="text-sm leading-relaxed whitespace-pre-wrap">
+          {message.content}
+          {live && <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-accent-500 align-text-bottom" />}
+        </div>
       </div>
     </div>
   );
