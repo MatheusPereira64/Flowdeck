@@ -9,6 +9,8 @@ import { speak, useSpeechInput } from '../lib/speech';
 
 const TOOL_LABEL: Record<string, string> = {
   list_boards: 'Consultou os quadros',
+  global_search: 'Buscou em tudo',
+  read_attachment: 'Leu um anexo',
   get_board: 'Leu o quadro',
   create_board: 'Criou um quadro',
   update_board: 'Personalizou o quadro',

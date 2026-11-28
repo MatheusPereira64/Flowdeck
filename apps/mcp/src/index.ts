@@ -3,7 +3,7 @@
  * Servidor MCP (stdio) do Flowdeck. As ferramentas vêm de @kanban/core (as mesmas do Chat do app).
  * IMPORTANTE: em stdio, stdout é o canal do protocolo — logs só via stderr.
  */
-import { agentTools, closeDb, getDb } from '@kanban/core';
+import { agentTools, closeDb, getDb, splitToolImage } from '@kanban/core';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 
@@ -17,7 +17,12 @@ for (const t of agentTools) {
     async (args: Record<string, unknown>) => {
       try {
         const result = await t.run(args, ctx);
-        return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] };
+        const { data, image } = splitToolImage(result);
+        const content: ({ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string })[] = [
+          { type: 'text', text: JSON.stringify(data, null, 2) },
+        ];
+        if (image) content.push({ type: 'image', data: image.base64, mimeType: image.mime });
+        return { content };
       } catch (err) {
         return { isError: true, content: [{ type: 'text' as const, text: err instanceof Error ? err.message : String(err) }] };
       }

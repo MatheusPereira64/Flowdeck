@@ -85,6 +85,7 @@ export const createCardSchema = z.object({
 });
 export const updateCardSchema = z.object({
   recurrence: recurrenceSchema.nullable().optional(),
+  coverAttachmentId: z.uuid().nullable().optional(),
   title: z.string().trim().min(1).max(300).optional(),
   description: z.string().max(20000).optional(),
   priority: prioritySchema.optional(),

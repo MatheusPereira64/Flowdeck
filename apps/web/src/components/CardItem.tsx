@@ -1,10 +1,13 @@
 import type { Card, Label } from '@kanban/core/types';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { CheckCircle2, CheckSquare, Clock, Repeat, TextIcon } from 'lucide-react';
+import { CheckCircle2, CheckSquare, Clock, MessageSquare, Paperclip, Repeat, TextIcon } from 'lucide-react';
+import { attachmentUrl } from '../lib/api';
 import { DUE_CLASS, dueState, formatDue, PRIORITY_META } from '../lib/format';
 
-export function CardView({ card, labels, dragging }: { card: Card; labels: Map<string, Label>; dragging?: boolean }) {
+type CardWithCounts = Card & { attachmentCount?: number; commentCount?: number };
+
+export function CardView({ card, labels, dragging }: { card: CardWithCounts; labels: Map<string, Label>; dragging?: boolean }) {
   const done = card.checklist.filter((i) => i.done).length;
   const due = card.dueDate ? (card.completedAt ? 'later' : dueState(card.dueDate)) : null;
   return (
@@ -13,7 +16,13 @@ export function CardView({ card, labels, dragging }: { card: Card; labels: Map<s
         dragging ? 'rotate-2 shadow-xl ring-2 ring-accent-500/50' : 'hover:ring-2 hover:ring-accent-500/40'
       }`}
     >
-      {card.color && <div className="h-8 w-full" style={{ background: card.color }} />}
+      {card.coverAttachmentId ? (
+        <div className="h-32 w-full bg-zinc-100 dark:bg-zinc-800" style={card.color ? { background: card.color } : undefined}>
+          <img src={attachmentUrl(card.coverAttachmentId)} alt="" loading="lazy" draggable={false} className="size-full object-cover" />
+        </div>
+      ) : (
+        card.color && <div className="h-8 w-full" style={{ background: card.color }} />
+      )}
       <div className="p-2.5">
       {card.labelIds.length > 0 && (
         <div className="mb-1.5 flex flex-wrap gap-1">
@@ -49,13 +58,23 @@ export function CardView({ card, labels, dragging }: { card: Card; labels: Map<s
         )}
         {card.recurrence && <Repeat className="size-3 text-accent-500" aria-label="Card recorrente" />}
         {card.description && <TextIcon className="size-3 text-zinc-400" />}
+        {!!card.commentCount && (
+          <span className="flex items-center gap-0.5 text-zinc-500" title={`${card.commentCount} comentário(s)`}>
+            <MessageSquare className="size-3" /> {card.commentCount}
+          </span>
+        )}
+        {!!card.attachmentCount && (
+          <span className="flex items-center gap-0.5 text-zinc-500" title={`${card.attachmentCount} anexo(s)`}>
+            <Paperclip className="size-3" /> {card.attachmentCount}
+          </span>
+        )}
       </div>
       </div>
     </div>
   );
 }
 
-export function SortableCard({ card, labels, onOpen }: { card: Card; labels: Map<string, Label>; onOpen: () => void }) {
+export function SortableCard({ card, labels, onOpen }: { card: CardWithCounts; labels: Map<string, Label>; onOpen: () => void }) {
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: `card:${card.id}`,
     data: { type: 'card', columnId: card.columnId },

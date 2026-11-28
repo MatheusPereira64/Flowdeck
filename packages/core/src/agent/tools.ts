@@ -4,6 +4,7 @@ import { listActivity } from '../services/activity.js';
 import { createBoard, getBoardDetail, listBoards, updateBoard } from '../services/boards.js';
 import { createCard, deleteCard, duplicateCard, getCard, moveCard, searchCards, updateCard } from '../services/cards.js';
 import { addComment, listComments } from '../services/comments.js';
+import { listAttachments, readAttachmentForAgent } from '../services/attachments.js';
 import { createColumn } from '../services/columns.js';
 import { completeCard, getMyDay } from '../services/today.js';
 import { searchEverything } from '../services/search.js';
@@ -301,9 +302,20 @@ export const agentTools: AgentTool[] = [
     shape: { cardId: z.string() },
     run: async ({ cardId }, { db }) => {
       const card = await getCard(db, cardId);
-      const comments = await listComments(db, cardId);
-      return { ...card, comments: comments.map(({ author, content, createdAt }) => ({ author, content, createdAt })) };
+      const [comments, files] = await Promise.all([listComments(db, cardId), listAttachments(db, { cardId })]);
+      return {
+        ...card,
+        comments: comments.map(({ author, content, createdAt }) => ({ author, content, createdAt })),
+        attachments: files.map(({ id, filename, mime, size }) => ({ id, filename, mime, size })),
+      };
     },
+  }),
+  tool({
+    name: 'read_attachment',
+    description:
+      'Lê um anexo de card ou documento (ids em get_card/read_document): texto de .txt/.md/.csv/.json, texto extraído de PDF, ou a imagem para análise visual.',
+    shape: { attachmentId: z.string() },
+    run: ({ attachmentId }, { db }) => readAttachmentForAgent(db, attachmentId),
   }),
   tool({
     name: 'search_cards',
@@ -483,7 +495,8 @@ export const agentTools: AgentTool[] = [
     shape: { document: z.string().describe('id ou título') },
     run: async ({ document }, { db }) => {
       const d = await resolveDocument(db, document);
-      return { id: d.id, title: d.title, tags: d.tags, content: d.content, url: `/documents/${d.id}` };
+      const files = await listAttachments(db, { documentId: d.id });
+      return { id: d.id, title: d.title, tags: d.tags, content: d.content, attachments: files.map(({ id, filename, mime, size }) => ({ id, filename, mime, size })), url: `/documents/${d.id}` };
     },
   }),
   tool({
@@ -521,6 +534,16 @@ export const agentTools: AgentTool[] = [
   }),
 ];
 
+/** Ferramentas podem devolver uma imagem (ex.: read_attachment) para modelos com visão. */
+export type ToolImage = { mime: string; base64: string };
+export function splitToolImage(result: unknown): { data: unknown; image: ToolImage | null } {
+  if (result && typeof result === 'object' && '__image' in result) {
+    const { __image, ...rest } = result as { __image: ToolImage } & Record<string, unknown>;
+    return { data: { ...rest, image: 'imagem anexada a seguir para análise visual' }, image: __image };
+  }
+  return { data: result, image: null };
+}
+
 export const agentToolMap = new Map(agentTools.map((t) => [t.name, t]));
 
 /** JSON Schema de entrada (para provedores de LLM com tool use). */
@@ -542,6 +565,7 @@ export const TOOL_META: Record<string, { label: string; group: 'Quadros' | 'Card
   create_card: { label: 'Criar card', group: 'Cards' },
   update_card: { label: 'Editar card', group: 'Cards' },
   get_card: { label: 'Ler card', group: 'Cards' },
+  read_attachment: { label: 'Ler anexo (texto, PDF, imagem)', group: 'Cards' },
   comment_card: { label: 'Comentar em card', group: 'Cards' },
   duplicate_card: { label: 'Copiar card', group: 'Cards' },
   toggle_checklist_item: { label: 'Marcar checklist', group: 'Cards' },

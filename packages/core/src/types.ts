@@ -19,6 +19,7 @@ export type Drawing = Jsonify<InferSelectModel<typeof s.drawings>>;
 export type DrawingSummary = Omit<Drawing, 'scene'>;
 export type PlanTree = Jsonify<InferSelectModel<typeof s.planTrees>>;
 export type PlanTreeSummary = Omit<PlanTree, 'nodes' | 'edges'> & { nodeCount: number; doneCount: number };
+export type Attachment = Jsonify<InferSelectModel<typeof s.attachments>>;
 export type CardComment = Jsonify<InferSelectModel<typeof s.cardComments>>;
 export type Document = Jsonify<InferSelectModel<typeof s.documents>>;
 export type DocumentSummary = Omit<Document, 'content'> & { excerpt: string };
@@ -34,6 +35,6 @@ export type Activity = Jsonify<InferSelectModel<typeof s.activity>>;
 
 export type BoardDetail = Board & {
   labels: Label[];
-  columns: (Column & { cards: Card[] })[];
+  columns: (Column & { cards: (Card & { attachmentCount: number; commentCount: number })[] })[];
 };
 export type CardSearchResult = Omit<Card, 'labelIds'> & { columnName: string; boardName: string; boardColor: string };

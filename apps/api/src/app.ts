@@ -13,6 +13,7 @@ import { routineRoutes } from './routes/routines.js';
 import { settingsRoutes } from './routes/settings.js';
 import { drawingRoutes } from './routes/drawings.js';
 import { planTreeRoutes } from './routes/planTrees.js';
+import { attachmentRoutes } from './routes/attachments.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -46,7 +47,7 @@ export async function buildApp(opts: { db?: Db; webOrigin?: string; logger?: boo
   await app.register(swagger, {
     openapi: {
       info: { title: 'Kanban Local API', version: '0.1.0', description: 'API dos quadros, desenhos e árvores de planos' },
-      tags: [{ name: 'boards' }, { name: 'columns' }, { name: 'cards' }, { name: 'labels' }, { name: 'drawings' }, { name: 'plan-trees' }, { name: 'chat' }, { name: 'agents' }, { name: 'settings' }, { name: 'documents' }, { name: 'routines' }],
+      tags: [{ name: 'boards' }, { name: 'columns' }, { name: 'cards' }, { name: 'labels' }, { name: 'drawings' }, { name: 'plan-trees' }, { name: 'chat' }, { name: 'agents' }, { name: 'settings' }, { name: 'documents' }, { name: 'routines' }, { name: 'attachments' }, { name: 'search' }],
     },
   });
   await app.register(swaggerUi, { routePrefix: '/docs' });
@@ -77,6 +78,7 @@ export async function buildApp(opts: { db?: Db; webOrigin?: string; logger?: boo
   await app.register(settingsRoutes, { prefix: '/api' });
   await app.register(documentRoutes, { prefix: '/api' });
   await app.register(routineRoutes, { prefix: '/api' });
+  await app.register(attachmentRoutes, { prefix: '/api' });
 
   return app;
 }

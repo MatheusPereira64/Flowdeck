@@ -1,5 +1,6 @@
 import type {
   Activity,
+  Attachment,
   Agent,
   AgentRoutine,
   RoutineSchedule,
@@ -54,6 +55,19 @@ const post = <T,>(p: string, b?: unknown) => request<T>('POST', p, b ?? {});
 const patch = <T,>(p: string, b: unknown) => request<T>('PATCH', p, b);
 const put = <T,>(p: string, b: unknown) => request<T>('PUT', p, b);
 const del = (p: string) => request<void>('DELETE', p);
+
+async function upload(path: string, file: File): Promise<Attachment> {
+  const form = new FormData();
+  form.append('file', file, file.name);
+  const res = await fetch(`/api${path}`, { method: 'POST', body: form });
+  const body = await res.json().catch(() => undefined);
+  if (!res.ok) throw new ApiError(res.status, (body as { message?: string })?.message ?? `Falha no upload (${res.status})`, body);
+  return body as Attachment;
+}
+
+export const MAX_UPLOAD_MB = 25;
+export const attachmentUrl = (id: string, download = false) => `/api/attachments/${id}/file${download ? '?download=1' : ''}`;
+export const isImageMime = (mime: string) => /^image\/(png|jpe?g|gif|webp|avif|bmp)$/.test(mime);
 
 export type MyDayItem = Omit<Card, 'labelIds'> & { columnName: string; boardName: string; boardColor: string; labels: { name: string; color: string }[] };
 export type MyDay = {
@@ -110,10 +124,17 @@ export type McpInfo = {
 };
 
 export type CardPatch = Partial<
-  Pick<Card, 'title' | 'description' | 'priority' | 'color' | 'startDate' | 'dueDate' | 'checklist' | 'labelIds' | 'archived' | 'recurrence'>
+  Pick<Card, 'title' | 'description' | 'priority' | 'color' | 'startDate' | 'dueDate' | 'checklist' | 'labelIds' | 'archived' | 'recurrence' | 'coverAttachmentId'>
 >;
 
 export const api = {
+  attachments: {
+    listCard: (cardId: string) => get<Attachment[]>(`/cards/${cardId}/attachments`),
+    listDocument: (docId: string) => get<Attachment[]>(`/documents/${docId}/attachments`),
+    uploadCard: (cardId: string, file: File) => upload(`/cards/${cardId}/attachments`, file),
+    uploadDocument: (docId: string, file: File) => upload(`/documents/${docId}/attachments`, file),
+    remove: (id: string) => del(`/attachments/${id}`),
+  },
   boards: {
     list: () => get<Board[]>('/boards'),
     get: (id: string) => get<BoardDetail>(`/boards/${id}`),

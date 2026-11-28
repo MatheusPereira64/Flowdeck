@@ -1,4 +1,4 @@
-import { closeDb, loadEnv } from '@kanban/core';
+import { closeDb, loadEnv, sweepOrphanAttachments } from '@kanban/core';
 import { startRoutineScheduler } from './agent/routines.js';
 import { buildApp } from './app.js';
 
@@ -21,4 +21,8 @@ process.on('SIGTERM', () => void shutdown('SIGTERM'));
 
 await app.listen({ host, port });
 stopScheduler = startRoutineScheduler(app.db, app.log);
+// Anexos de cards/quadros excluídos: o banco remove a linha (cascade), aqui limpamos o arquivo
+sweepOrphanAttachments(app.db)
+  .then((n) => n && app.log.info(`${n} arquivo(s) de anexo órfão(s) removido(s)`))
+  .catch((err) => app.log.warn({ err }, 'falha ao limpar anexos órfãos'));
 app.log.info(`Docs em http://${host}:${port}/docs`);

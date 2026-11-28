@@ -81,6 +81,8 @@ export const cards = pgTable(
     seriesId: uuid('series_id'),
     /** true quando a próxima ocorrência já foi criada (evita duplicar ao reabrir/concluir) */
     recurrenceSpawned: boolean('recurrence_spawned').notNull().default(false),
+    /** Imagem anexada usada como capa (estilo Trello) */
+    coverAttachmentId: uuid('cover_attachment_id'),
     position: doublePrecision('position').notNull(),
     archived: boolean('archived').notNull().default(false),
     ...timestamps,
@@ -115,6 +117,21 @@ export const cardLabels = pgTable(
       .references(() => labels.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.cardId, t.labelId] })],
+);
+
+/** Anexos de cards e documentos. O arquivo fica no disco (data/attachments/<id>). */
+export const attachments = pgTable(
+  'attachments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    cardId: uuid('card_id').references(() => cards.id, { onDelete: 'cascade' }),
+    documentId: uuid('document_id').references(() => documents.id, { onDelete: 'cascade' }),
+    filename: text('filename').notNull(),
+    mime: text('mime').notNull(),
+    size: integer('size').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('attachments_card_idx').on(t.cardId), index('attachments_document_idx').on(t.documentId)],
 );
 
 /** Comentários dos cards (do usuário ou de agentes). */

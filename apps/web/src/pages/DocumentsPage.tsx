@@ -11,6 +11,7 @@ import {
   Heading2,
   Italic,
   Link2,
+  Paperclip,
   List,
   ListChecks,
   Pencil,
@@ -25,7 +26,9 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Button, inputClass, Modal } from '../components/ui';
-import { api } from '../lib/api';
+import { api, attachmentUrl, isImageMime } from '../lib/api';
+import type { Attachment } from '@kanban/core/types';
+import { AttachmentsSection, FileDropZone, filesFromClipboard, useAttachments } from '../components/Attachments';
 import { renderMarkdown } from '../lib/markdown';
 import { useDebouncedCallback } from '../lib/useDebouncedCallback';
 import { useMediaQuery } from '../lib/useMediaQuery';
@@ -176,6 +179,8 @@ function DocumentEditor({ id }: { id: string }) {
   const doc = useQuery({ queryKey: ['document', id], queryFn: () => api.documents.get(id), staleTime: Infinity, gcTime: 0 });
   const boards = useQuery({ queryKey: ['boards'], queryFn: api.boards.list });
   const [draft, setDraft] = useState<Document | null>(null);
+  const draftRef = useRef<Document | null>(null);
+  draftRef.current = draft;
   const [savedMode, setMode] = useState<Mode>(() => (localStorage.getItem('flowdeck:doc-mode') as Mode) ?? 'split');
   const wide = useMediaQuery('(min-width: 900px)');
   // Em telas estreitas não há espaço para dividir: mostra só o editor
@@ -184,6 +189,9 @@ function DocumentEditor({ id }: { id: string }) {
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [tagInput, setTagInput] = useState('');
   const textRef = useRef<HTMLTextAreaElement>(null);
+  const att = useAttachments({ documentId: id });
+  const [showAtt, setShowAtt] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (doc.data && !draft) setDraft(doc.data);
@@ -254,6 +262,33 @@ function DocumentEditor({ id }: { id: string }) {
     });
   };
 
+  /** Markdown que referencia o anexo: imagem embutida ou link. */
+  const attachmentMd = (a: Attachment) => {
+    const name = a.filename.replace(/[[\]]/g, '');
+    return isImageMime(a.mime) ? `![${name}](${attachmentUrl(a.id)})` : `[📎 ${name}](${attachmentUrl(a.id)})`;
+  };
+  /** Insere texto na posição do cursor (ou no fim, se o editor não estiver aberto). */
+  const insertText = (text: string) => {
+    const ta = textRef.current;
+    const value = draftRef.current?.content ?? '';
+    const s = ta && mode !== 'preview' ? ta.selectionStart : value.length;
+    const e = ta && mode !== 'preview' ? ta.selectionEnd : value.length;
+    const pre = value.slice(0, s);
+    const sep = pre && !pre.endsWith('\n') ? '\n' : '';
+    const next = pre + sep + text + '\n' + value.slice(e);
+    change({ content: next });
+    const cursor = (pre + sep + text + '\n').length;
+    requestAnimationFrame(() => {
+      if (!ta) return;
+      ta.focus();
+      ta.setSelectionRange(cursor, cursor);
+    });
+  };
+  const uploadAndInsert = async (files: File[]) => {
+    const done = await att.upload.mutateAsync(files).catch(() => []);
+    if (done.length) insertText(done.map(attachmentMd).join('\n'));
+  };
+
   if (doc.error) return <div className="p-6 text-sm text-red-500">{doc.error.message}</div>;
   if (!draft) return <div className="p-6 text-sm text-zinc-500">Carregando...</div>;
 
@@ -267,6 +302,7 @@ function DocumentEditor({ id }: { id: string }) {
     { icon: Quote, title: 'Citação', run: () => format('> ', '', true) },
     { icon: Code, title: 'Código', run: () => format('`', '`') },
     { icon: Link2, title: 'Link', run: () => format('[', '](https://)') },
+    { icon: Paperclip, title: 'Anexar arquivo ou imagem', run: () => fileRef.current?.click() },
   ];
 
   return (
@@ -284,6 +320,25 @@ function DocumentEditor({ id }: { id: string }) {
             ))}
         </div>
         <div className="ml-auto flex items-center gap-2">
+          <input
+            ref={fileRef}
+            type="file"
+            multiple
+            hidden
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = '';
+              if (files.length) void uploadAndInsert(files);
+            }}
+          />
+          <button
+            onClick={() => setShowAtt((v) => !v)}
+            title="Anexos do documento"
+            className={`flex items-center gap-1 rounded p-1.5 text-xs ${showAtt ? 'bg-zinc-200 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200' : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`}
+          >
+            <Paperclip className="size-4" />
+            {att.items.length > 0 && att.items.length}
+          </button>
           <span className={`hidden text-xs sm:inline ${state === 'error' ? 'text-red-500' : 'text-zinc-500'}`}>
             {{ saved: 'Salvo', pending: 'Editando...', saving: 'Salvando...', error: 'Erro ao salvar' }[state]}
           </span>
@@ -388,13 +443,34 @@ function DocumentEditor({ id }: { id: string }) {
         </div>
       </div>
 
-      <div className={`grid min-h-0 flex-1 gap-0 ${mode === 'split' ? 'grid-cols-2' : 'grid-cols-1'}`}>
+      {(showAtt || att.upload.isPending || att.error) && (
+        <div className="scrollbar-thin mx-4 mt-3 max-h-60 overflow-y-auto rounded-lg border border-zinc-200 p-3 md:mx-8 dark:border-zinc-800">
+          <AttachmentsSection
+            att={{ ...att, upload: { ...att.upload, mutate: (f: File[]) => void uploadAndInsert(f) } as typeof att.upload }}
+            onInsert={(a) => insertText(attachmentMd(a))}
+            hint="Arraste arquivos para o texto, cole um print (Ctrl+V) ou clique em Adicionar. Imagens aparecem no documento."
+          />
+        </div>
+      )}
+
+      <FileDropZone
+        className={`grid min-h-0 flex-1 gap-0 ${mode === 'split' ? 'grid-cols-2' : 'grid-cols-1'}`}
+        label="Solte para anexar ao documento"
+        onFiles={(f) => void uploadAndInsert(f)}
+      >
         {mode !== 'preview' && (
           <textarea
             ref={textRef}
             value={draft.content}
             onChange={(e) => change({ content: e.target.value })}
             onBlur={flush}
+            onPaste={(e) => {
+              const files = filesFromClipboard(e);
+              if (files.length) {
+                e.preventDefault();
+                void uploadAndInsert(files);
+              }
+            }}
             onKeyDown={(e) => {
               if (e.ctrlKey || e.metaKey) {
                 if (e.key === 'b') {
@@ -424,7 +500,7 @@ function DocumentEditor({ id }: { id: string }) {
             )}
           </div>
         )}
-      </div>
+      </FileDropZone>
     </div>
   );
 }

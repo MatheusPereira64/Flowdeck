@@ -1,5 +1,5 @@
 export { getDb, closeDb, type Db } from './db.js';
-export { loadEnv, requireEnv } from './env.js';
+export { attachmentsDir, loadEnv, repoRoot, requireEnv } from './env.js';
 export { NotFoundError, DomainError } from './errors.js';
 export * as schema from './schema.js';
 export * from './validation.js';
@@ -21,5 +21,6 @@ export * from './services/today.js';
 export * from './services/routines.js';
 export * from './services/actions.js';
 export * from './services/search.js';
+export * from './services/attachments.js';
 export * from './agent/tools.js';
 export type * from './types.js';

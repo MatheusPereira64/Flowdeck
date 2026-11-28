@@ -3,11 +3,13 @@ import {
   agentTools,
   createPendingAction,
   needsConfirmation,
+  splitToolImage,
   toolJsonSchema,
   type AgentTool,
   type ConfirmMode,
   type ToolCallLog,
   type ToolContext,
+  type ToolImage,
 } from '@kanban/core';
 
 import type { LlmConfig } from './config.js';
@@ -34,17 +36,17 @@ async function execTool(name: string, args: Record<string, unknown>, ctx: ToolCo
   const t = agentToolMap.get(name);
   if (!t || !allowed.has(name)) {
     log.push({ name, args, ok: false, summary: 'ferramenta inexistente' });
-    return { ok: false, content: `Ferramenta indisponível para este agente: ${name}` };
+    return { ok: false, content: `Ferramenta indisponível para este agente: ${name}`, image: null as ToolImage | null };
   }
   try {
-    const result = await t.run(args, ctx);
-    const json = JSON.stringify(result ?? null);
-    log.push({ name, args, ok: true, summary: summarize(result) });
-    return { ok: true, content: json.length > MAX_TOOL_RESULT ? `${json.slice(0, MAX_TOOL_RESULT)}…(truncado)` : json };
+    const { data, image } = splitToolImage(await t.run(args, ctx));
+    const json = JSON.stringify(data ?? null);
+    log.push({ name, args, ok: true, summary: summarize(data) });
+    return { ok: true, content: json.length > MAX_TOOL_RESULT ? `${json.slice(0, MAX_TOOL_RESULT)}…(truncado)` : json, image };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     log.push({ name, args, ok: false, summary: msg });
-    return { ok: false, content: `Erro: ${msg}` };
+    return { ok: false, content: `Erro: ${msg}`, image: null };
   }
 }
 
@@ -136,6 +138,7 @@ async function runTool(
     emit?.({ type: 'tool_end', id, name, ok: true, summary, actionId: action.id });
     return {
       ok: true,
+      image: null,
       content:
         'AÇÃO NÃO EXECUTADA AINDA: ela exige confirmação do usuário, que verá os botões Confirmar/Cancelar no app. ' +
         'Explique em uma frase o que será feito quando ele confirmar; não repita a chamada.',
@@ -151,7 +154,15 @@ async function runTool(
 type AnthropicBlock =
   | { type: 'text'; text: string }
   | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
-  | { type: 'tool_result'; tool_use_id: string; content: string; is_error?: boolean };
+  | {
+      type: 'tool_result';
+      tool_use_id: string;
+      content: string | ({ type: 'text'; text: string } | { type: 'image'; source: { type: 'base64'; media_type: string; data: string } })[];
+      is_error?: boolean;
+    };
+
+/** Formatos de imagem aceitos pela API da Anthropic. */
+const ANTHROPIC_IMAGE = /^image\/(png|jpeg|gif|webp)$/;
 
 async function runAnthropic(
   cfg: Extract<LlmConfig, { provider: 'anthropic' }>,
@@ -224,7 +235,18 @@ async function runAnthropic(
     const results: AnthropicBlock[] = [];
     for (const u of uses) {
       const r = await runTool(u.id, u.name, u.input, ctx, log, allowed, emit, policy);
-      results.push({ type: 'tool_result', tool_use_id: u.id, content: r.content, is_error: !r.ok });
+      const img = r.image && ANTHROPIC_IMAGE.test(r.image.mime) ? r.image : null;
+      results.push({
+        type: 'tool_result',
+        tool_use_id: u.id,
+        content: img
+          ? [
+              { type: 'text', text: r.content },
+              { type: 'image', source: { type: 'base64', media_type: img.mime, data: img.base64 } },
+            ]
+          : r.content,
+        is_error: !r.ok,
+      });
     }
     messages.push({ role: 'user', content: results });
   }
@@ -233,7 +255,8 @@ async function runAnthropic(
 
 // ---------- OpenAI-compatível (Ollama / OpenAI, streaming) ----------
 type OaToolCall = { id: string; type: 'function'; function: { name: string; arguments: string } };
-type OaMessage = { role: 'system' | 'user' | 'assistant' | 'tool'; content: string | null; tool_calls?: OaToolCall[]; tool_call_id?: string };
+type OaPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
+type OaMessage = { role: 'system' | 'user' | 'assistant' | 'tool'; content: string | OaPart[] | null; tool_calls?: OaToolCall[]; tool_call_id?: string };
 
 async function runOpenAi(
   cfg: Extract<LlmConfig, { provider: 'openai-compatible' }>,
@@ -262,7 +285,7 @@ async function runOpenAi(
       const data = (await res.json()) as { choices?: { message: OaMessage }[] };
       const msg = data.choices?.[0]?.message;
       if (!msg) throw new Error('Resposta do LLM sem mensagem');
-      content = msg.content ?? '';
+      content = typeof msg.content === 'string' ? msg.content : '';
       text.delta(content);
       calls.push(...(msg.tool_calls ?? []));
     } else {
@@ -286,6 +309,8 @@ async function runOpenAi(
     const toolCalls = calls.filter(Boolean);
     if (!toolCalls.length) break;
     messages.push({ role: 'assistant', content, tool_calls: toolCalls });
+    // Mensagens 'tool' só aceitam texto: imagens vão numa mensagem de usuário logo depois
+    const images: OaPart[] = [];
     for (const call of toolCalls) {
       let args: Record<string, unknown> = {};
       try {
@@ -295,7 +320,12 @@ async function runOpenAi(
       }
       const r = await runTool(call.id, call.function.name, args, ctx, log, allowed, emit, policy);
       messages.push({ role: 'tool', tool_call_id: call.id, content: r.content });
+      if (r.image) {
+        images.push({ type: 'text', text: `Imagem retornada por ${call.function.name}:` });
+        images.push({ type: 'image_url', image_url: { url: `data:${r.image.mime};base64,${r.image.base64}` } });
+      }
     }
+    if (images.length) messages.push({ role: 'user', content: images });
   }
   return { text: text.result() || 'Pronto.', toolCalls: log };
 }

@@ -17,6 +17,7 @@ import {
   MessageSquare,
   MoreHorizontal,
   Repeat,
+  Paperclip,
   Plus,
   Share2,
   Tag,
@@ -24,7 +25,8 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { api, type CardPatch } from '../lib/api';
+import { api, attachmentUrl, isImageMime, type CardPatch } from '../lib/api';
+import { AttachmentsSection, FileDropZone, filesFromClipboard, useAttachments } from './Attachments';
 import { DUE_CLASS, dueState, formatDue, fromLocalInput, PRIORITY_META, SWATCHES, toLocalInput, uid } from '../lib/format';
 import { renderMarkdown } from '../lib/markdown';
 import { Popover } from './Popover';
@@ -39,6 +41,8 @@ const ACTION_TEXT: Record<string, string> = {
   'card.moved_in': 'trouxe este card de outro quadro para',
   'card.moved_out': 'moveu este card para outro quadro',
   'card.commented': 'comentou',
+  'card.attachment_added': 'anexou',
+  'card.attachment_removed': 'removeu o anexo',
   'card.recurred': 'criou esta ocorrência (card recorrente)',
 };
 
@@ -89,15 +93,53 @@ function CardBody({ card, board, onClose }: { card: Card; board: BoardDetail; on
   const labelsById = new Map(board.labels.map((l) => [l.id, l]));
   const due = card.dueDate ? (card.completedAt ? null : dueState(card.dueDate)) : null;
 
+  const att = useAttachments({ cardId: card.id }, refresh);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const pickFiles = () => {
+    close();
+    fileRef.current?.click();
+  };
+  const coverImg = card.coverAttachmentId;
+  const tall = !!(card.color || coverImg);
+  const imageAtts = att.items.filter((a) => isImageMime(a.mime));
+
   const toggleComplete = () => {
     const target = card.completedAt ? firstOpen : doneColumn;
     if (target && target.id !== card.columnId) move.mutate(target.id);
   };
 
   return (
-    <>
+    <FileDropZone
+      className="rounded-xl"
+      label="Solte para anexar ao card"
+      onFiles={(f) => att.upload.mutate(f)}
+    >
+    <div
+      onPaste={(e) => {
+        const files = filesFromClipboard(e);
+        if (files.length) {
+          e.preventDefault();
+          att.upload.mutate(files);
+        }
+      }}
+    >
+      <input
+        ref={fileRef}
+        type="file"
+        multiple
+        hidden
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          e.target.value = '';
+          if (files.length) att.upload.mutate(files);
+        }}
+      />
       {/* Capa */}
-      <div className={`relative rounded-t-xl ${card.color ? 'h-28' : 'h-14 border-b border-zinc-200 dark:border-zinc-800'}`} style={card.color ? { background: card.color } : undefined}>
+      <div
+        className={`relative overflow-hidden rounded-t-xl ${coverImg ? 'h-44 bg-zinc-800' : card.color ? 'h-28' : 'h-14 border-b border-zinc-200 dark:border-zinc-800'}`}
+        style={card.color ? { background: card.color } : undefined}
+      >
+        {coverImg && <img src={attachmentUrl(coverImg)} alt="" className="absolute inset-0 size-full object-contain" />}
         <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
           <label className="relative">
             <span className="sr-only">Status</span>
@@ -117,21 +159,46 @@ function CardBody({ card, board, onClose }: { card: Card; board: BoardDetail; on
           </label>
           <div className="flex items-center gap-1">
             <div className="relative">
-              <IconBtn title="Capa" onClick={() => setPop(pop === 'cover' ? null : 'cover')} light={!!card.color}>
+              <IconBtn title="Capa" onClick={() => setPop(pop === 'cover' ? null : 'cover')} light={tall}>
                 <ImageIcon className="size-4" />
               </IconBtn>
               <Popover open={pop === 'cover'} onClose={close} title="Capa" align="right">
                 <div className="mb-2 h-12 rounded-md border border-zinc-200 dark:border-zinc-700" style={{ background: card.color ?? 'transparent' }} />
                 <ColorPicker allowNone value={card.color} onChange={(c) => update.mutate({ color: c })} />
+                <div className="mt-3 mb-1 text-xs font-semibold text-zinc-500">Imagem</div>
+                {imageAtts.length > 0 && (
+                  <div className="mb-2 grid grid-cols-3 gap-1.5">
+                    {imageAtts.map((a) => (
+                      <button
+                        key={a.id}
+                        title={a.filename}
+                        onClick={() => update.mutate({ coverAttachmentId: coverImg === a.id ? null : a.id })}
+                        className={`h-12 overflow-hidden rounded-md ring-offset-1 ring-offset-white dark:ring-offset-zinc-900 ${coverImg === a.id ? 'ring-2 ring-accent-500' : 'hover:opacity-80'}`}
+                      >
+                        <img src={attachmentUrl(a.id)} alt="" className="size-full object-cover" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="flex gap-2">
+                  <button onClick={pickFiles} className="flex-1 rounded-md bg-zinc-100 px-2 py-1.5 text-sm hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700">
+                    Enviar imagem
+                  </button>
+                  {coverImg && (
+                    <button onClick={() => update.mutate({ coverAttachmentId: null })} className="rounded-md px-2 py-1.5 text-sm text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                      Remover
+                    </button>
+                  )}
+                </div>
               </Popover>
             </div>
             <div className="relative">
-              <IconBtn title="Ações" onClick={() => setPop(pop === 'actions' ? null : 'actions')} light={!!card.color}>
+              <IconBtn title="Ações" onClick={() => setPop(pop === 'actions' ? null : 'actions')} light={tall}>
                 <MoreHorizontal className="size-4" />
               </IconBtn>
               <ActionsMenu open={pop === 'actions'} onClose={close} card={card} board={board} onDone={onClose} />
             </div>
-            <IconBtn title="Fechar" onClick={onClose} light={!!card.color}>
+            <IconBtn title="Fechar" onClick={onClose} light={tall}>
               <X className="size-4" />
             </IconBtn>
           </div>
@@ -173,7 +240,8 @@ function CardBody({ card, board, onClose }: { card: Card; board: BoardDetail; on
                   />
                   <MenuItem icon={<Flag className="size-4" />} label="Prioridade" hint="Urgente, alta, média..." onClick={() => setPop('priority')} />
                   <MenuItem icon={<Repeat className="size-4" />} label="Repetir" hint="Todo dia, semana, mês..." onClick={() => setPop('repeat')} />
-                  <MenuItem icon={<ImageIcon className="size-4" />} label="Capa" hint="Cor no topo do card" onClick={() => setPop('cover')} />
+                  <MenuItem icon={<Paperclip className="size-4" />} label="Anexo" hint="Imagens, PDFs e arquivos" onClick={pickFiles} />
+                  <MenuItem icon={<ImageIcon className="size-4" />} label="Capa" hint="Cor ou imagem no topo do card" onClick={() => setPop('cover')} />
                 </div>
               </Popover>
               <LabelsPopover open={pop === 'labels'} onClose={close} card={card} board={board} onChange={(labelIds) => update.mutate({ labelIds })} />
@@ -192,6 +260,9 @@ function CardBody({ card, board, onClose }: { card: Card; board: BoardDetail; on
             </button>
             <button className={btn} onClick={() => setPop('repeat')}>
               <Repeat className="size-4" /> Repetir
+            </button>
+            <button className={btn} onClick={pickFiles}>
+              <Paperclip className="size-4" /> Anexo
             </button>
           </div>
 
@@ -244,6 +315,10 @@ function CardBody({ card, board, onClose }: { card: Card; board: BoardDetail; on
 
           <DescriptionEditor value={card.description} onSave={(description) => update.mutate({ description })} />
 
+          {(att.items.length > 0 || att.upload.isPending || att.error) && (
+            <AttachmentsSection att={att} coverId={coverImg} onSetCover={(id) => update.mutate({ coverAttachmentId: id })} />
+          )}
+
           {(showChecklist || card.checklist.length > 0) && (
             <ChecklistEditor
               items={card.checklist}
@@ -260,7 +335,8 @@ function CardBody({ card, board, onClose }: { card: Card; board: BoardDetail; on
 
         <CommentsPanel card={card} />
       </div>
-    </>
+    </div>
+    </FileDropZone>
   );
 }
 

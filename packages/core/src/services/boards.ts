@@ -1,7 +1,8 @@
 import { asc, eq, inArray, max } from 'drizzle-orm';
 import type { Db } from '../db.js';
 import { NotFoundError } from '../errors.js';
-import { boards, cardLabels, cards, columns, labels } from '../schema.js';
+import { attachments, boards, cardComments, cardLabels, cards, columns, labels } from '../schema.js';
+import { sql } from 'drizzle-orm';
 import { createBoardSchema, updateBoardSchema, type CreateBoardInput, type UpdateBoardInput } from '../validation.js';
 import { logActivity, type Actor } from './activity.js';
 
@@ -77,6 +78,15 @@ export async function getBoardDetail(db: Db, id: string) {
           ),
         )
     : [];
+  const activeIds = active.map((c) => c.id);
+  const [attCounts, comCounts] = activeIds.length
+    ? await Promise.all([
+        db.select({ id: attachments.cardId, n: sql<number>`count(*)::int` }).from(attachments).where(inArray(attachments.cardId, activeIds)).groupBy(attachments.cardId),
+        db.select({ id: cardComments.cardId, n: sql<number>`count(*)::int` }).from(cardComments).where(inArray(cardComments.cardId, activeIds)).groupBy(cardComments.cardId),
+      ])
+    : [[], []];
+  const attMap = new Map(attCounts.map((r) => [r.id, r.n]));
+  const comMap = new Map(comCounts.map((r) => [r.id, r.n]));
   const labelsByCard = new Map<string, string[]>();
   for (const l of links) {
     const arr = labelsByCard.get(l.cardId) ?? [];
@@ -90,7 +100,7 @@ export async function getBoardDetail(db: Db, id: string) {
       ...col,
       cards: active
         .filter((c) => c.columnId === col.id)
-        .map((c) => ({ ...c, labelIds: labelsByCard.get(c.id) ?? [] })),
+        .map((c) => ({ ...c, labelIds: labelsByCard.get(c.id) ?? [], attachmentCount: attMap.get(c.id) ?? 0, commentCount: comMap.get(c.id) ?? 0 })),
     })),
   };
 }

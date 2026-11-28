@@ -2,7 +2,7 @@ import { and, asc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, 
 import type { Db } from '../db.js';
 import { DomainError, NotFoundError } from '../errors.js';
 import { evenPositions, positionAt } from '../position.js';
-import { boards, cardLabels, cards, columns, labels } from '../schema.js';
+import { attachments, boards, cardLabels, cards, columns, labels } from '../schema.js';
 import {
   cardQuerySchema,
   createCardSchema,
@@ -104,6 +104,10 @@ export async function createCard(db: Db, columnId: string, input: CreateCardInpu
 export async function updateCard(db: Db, id: string, input: UpdateCardInput, actor: Actor = 'user') {
   const { labelIds, ...data } = updateCardSchema.parse(input);
   return db.transaction(async (tx) => {
+    if (data.coverAttachmentId) {
+      const [att] = await tx.select().from(attachments).where(eq(attachments.id, data.coverAttachmentId));
+      if (!att || att.cardId !== id || !/^image\//.test(att.mime)) throw new DomainError('A capa precisa ser uma imagem anexada a este card');
+    }
     if (data.recurrence) {
       const [cur] = await tx.select({ seriesId: cards.seriesId }).from(cards).where(eq(cards.id, id));
       if (cur && !cur.seriesId) (data as Record<string, unknown>).seriesId = randomUUID();
