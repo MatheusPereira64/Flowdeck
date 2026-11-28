@@ -11,5 +11,8 @@ export * from './services/labels.js';
 export * from './services/drawings.js';
 export * from './services/planTrees.js';
 export * from './services/chat.js';
+export * from './services/agents.js';
+export * from './services/settings.js';
+export * from './services/documents.js';
 export * from './agent/tools.js';
 export type * from './types.js';

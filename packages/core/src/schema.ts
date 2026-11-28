@@ -119,6 +119,22 @@ export const drawings = pgTable('drawings', {
   ...timestamps,
 });
 
+/** Documentos: projetos, esboços e anotações em Markdown. */
+export const documents = pgTable(
+  'documents',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    title: text('title').notNull(),
+    emoji: text('emoji').notNull().default('📄'),
+    content: text('content').notNull().default(''),
+    tags: jsonb('tags').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    pinned: boolean('pinned').notNull().default(false),
+    boardId: uuid('board_id').references(() => boards.id, { onDelete: 'set null' }),
+    ...timestamps,
+  },
+  (t) => [index('documents_updated_idx').on(t.updatedAt)],
+);
+
 export type PlanNodeStatus = 'todo' | 'doing' | 'done' | 'blocked';
 export type PlanNode = {
   id: string;
@@ -156,9 +172,40 @@ export const activity = pgTable(
 
 export type ToolCallLog = { name: string; args: Record<string, unknown>; ok: boolean; summary: string };
 
+export type LlmProviderId = 'anthropic' | 'ollama' | 'openai';
+
+/** Perfis de agente: modelo, instruções e ferramentas permitidas. */
+export const agents = pgTable('agents', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  description: text('description').notNull().default(''),
+  color: text('color').notNull().default('#6366f1'),
+  emoji: text('emoji').notNull().default('🤖'),
+  /** null = usa a conexão padrão */
+  provider: text('provider').$type<LlmProviderId>(),
+  /** null = usa o modelo padrão da conexão */
+  model: text('model'),
+  instructions: text('instructions').notNull().default(''),
+  /** Ferramentas permitidas; vazio = todas */
+  tools: jsonb('tools').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  isDefault: boolean('is_default').notNull().default(false),
+  ...timestamps,
+});
+
+/** Configurações do app (chave → JSON). Ex.: 'llm' com as conexões de IA. */
+export const appSettings = pgTable('app_settings', {
+  key: text('key').primaryKey(),
+  value: jsonb('value').$type<Record<string, unknown>>().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
 export const chatConversations = pgTable('chat_conversations', {
   id: uuid('id').primaryKey().defaultRandom(),
   title: text('title').notNull().default('Nova conversa'),
+  agentId: uuid('agent_id').references(() => agents.id, { onDelete: 'set null' }),
   ...timestamps,
 });
 

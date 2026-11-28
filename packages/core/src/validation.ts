@@ -157,9 +157,49 @@ export type UpdateDrawingInput = z.input<typeof updateDrawingSchema>;
 export type CreatePlanTreeInput = z.input<typeof createPlanTreeSchema>;
 export type UpdatePlanTreeInput = z.input<typeof updatePlanTreeSchema>;
 
-export const createConversationSchema = z.object({ title: z.string().trim().min(1).max(200).optional() });
-export const updateConversationSchema = z.object({ title: z.string().trim().min(1).max(200) });
+export const createConversationSchema = z.object({ title: z.string().trim().min(1).max(200).optional(), agentId: z.uuid().nullable().optional() });
+export const updateConversationSchema = z.object({ title: z.string().trim().min(1).max(200).optional(), agentId: z.uuid().nullable().optional() });
+
+export const llmProviderIds = ['anthropic', 'ollama', 'openai'] as const;
+export const llmProviderSchema = z.enum(llmProviderIds);
+const optionalUrl = z.url({ protocol: /^https?$/ }).max(300);
+/** `apiKey`: omitido = mantém; '' = remove. */
+export const llmSettingsSchema = z.object({
+  defaultProvider: llmProviderSchema.optional(),
+  anthropic: z.object({ apiKey: z.string().max(300).optional(), model: z.string().max(100).optional() }).optional(),
+  ollama: z.object({ baseUrl: optionalUrl.optional(), model: z.string().max(100).optional() }).optional(),
+  openai: z.object({ baseUrl: optionalUrl.optional(), apiKey: z.string().max(300).optional(), model: z.string().max(100).optional() }).optional(),
+});
+
+export const agentInputSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  description: z.string().max(300).optional(),
+  color: hexColor.optional(),
+  emoji: z.string().max(8).optional(),
+  provider: llmProviderSchema.nullable().optional(),
+  model: z.string().max(100).nullable().optional(),
+  instructions: z.string().max(8000).optional(),
+  tools: z.array(z.string().max(60)).max(100).optional(),
+  isDefault: z.boolean().optional(),
+});
+export const agentUpdateSchema = agentInputSchema.partial();
 export const sendMessageSchema = z.object({
   content: z.string().trim().min(1).max(8000),
   timezone: z.string().max(64).optional(),
+});
+
+const tagList = z.array(z.string().trim().min(1).max(40)).max(20);
+export const createDocumentSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  emoji: z.string().max(8).optional(),
+  content: z.string().max(500_000).optional(),
+  tags: tagList.optional(),
+  pinned: z.boolean().optional(),
+  boardId: z.uuid().nullable().optional(),
+});
+export const updateDocumentSchema = createDocumentSchema.partial();
+export const documentQuerySchema = z.object({
+  q: z.string().max(200).optional(),
+  tag: z.string().max(40).optional(),
+  boardId: z.uuid().optional(),
 });

@@ -2,9 +2,11 @@ import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { AgendaPage } from './pages/AgendaPage';
+import { AgentsPage } from './pages/AgentsPage';
 import { BoardPage } from './pages/BoardPage';
 import { BoardsPage } from './pages/BoardsPage';
 import { ChatPage } from './pages/ChatPage';
+import { DocumentsPage } from './pages/DocumentsPage';
 import { DrawingsPage } from './pages/DrawingsPage';
 import { PlanTreesPage } from './pages/PlanTreesPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -28,6 +30,9 @@ export function App() {
         <Route path="/plans/:id" element={<Suspense fallback={loading}><PlanTreeEditorPage /></Suspense>} />
         <Route path="/chat" element={<ChatPage />} />
         <Route path="/chat/:id" element={<ChatPage key="chat" />} />
+        <Route path="/documents" element={<DocumentsPage />} />
+        <Route path="/documents/:id" element={<DocumentsPage />} />
+        <Route path="/agents" element={<AgentsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/boards" replace />} />
       </Route>

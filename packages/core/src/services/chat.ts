@@ -21,7 +21,7 @@ export async function getConversation(db: Db, id: string) {
   return { ...c, messages };
 }
 
-export async function renameConversation(db: Db, id: string, input: { title: string }) {
+export async function updateConversation(db: Db, id: string, input: { title?: string; agentId?: string | null }) {
   const data = updateConversationSchema.parse(input);
   const [c] = await db.update(chatConversations).set(data).where(eq(chatConversations.id, id)).returning();
   if (!c) throw new NotFoundError('Conversa', id);

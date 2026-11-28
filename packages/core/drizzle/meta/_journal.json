@@ -15,6 +15,20 @@
       "when": 1795883207672,
       "tag": "0001_yummy_morlun",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795884019566,
+      "tag": "0002_curly_hex",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795884345836,
+      "tag": "0003_grey_snowbird",
+      "breakpoints": true
     }
   ]
 }

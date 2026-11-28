@@ -6,11 +6,14 @@ Kanban **local** para organizar rotina, projetos e deveres pessoais, feito para 
 - **3 visualizações por quadro**: Quadro (Kanban), **Lista** (tabela agrupada por status com edição inline) e **Calendário** (cronograma mensal: arraste para reagendar)
 - **Estilo Trello**: fundo por quadro (gradientes, cores ou imagem), capa nos cards e etiquetas coloridas
 - **Chat com agente** (com **voz**): descreva o que está pensando e o agente cria/move cards, monta árvores de planos e desenha no canvas
+- **Agentes configuráveis**: perfis com personalidade, modelo e permissões; conexões de IA (Anthropic/Ollama/OpenAI) configuradas pela interface com teste de conexão
+- **Tutorial de boas-vindas** que ensina a configurar tudo (reabra em Agentes → Abrir tutorial)
+- **Documentos**: projetos, esboços e anotações em Markdown com pré-visualização, tags, fixar e vínculo com quadros
 - **Aparência**: tema claro/escuro/sistema, cor de destaque, densidade e fundo padrão
 - **Agenda** com os prazos de todos os quadros (atrasados, hoje, próximos dias)
 - **Desenhos**: quadro branco com [Excalidraw](https://github.com/excalidraw/excalidraw) e salvamento automático
 - **Árvores de planos**: mapas de objetivos → etapas ([React Flow](https://reactflow.dev)), com status, notas, layout automático e vínculo com cards
-- **Servidor MCP** com 24 ferramentas, para Claude Desktop, Claude Code e outros clientes MCP consultarem e alterarem o Kanban
+- **Servidor MCP** com 28 ferramentas, para Claude Desktop, Claude Code e outros clientes MCP consultarem e alterarem o Kanban
 - **API REST** documentada em Swagger
 - **Histórico** de ações, separando o que você fez do que cada agente fez
 
@@ -107,6 +110,8 @@ claude mcp add flowdeck -e KANBAN_AGENT_NAME=claude-code -- node "F:\Kanban Loca
 | `recent_activity` | `search_cards` | | |
 | | `upcoming_deadlines` | | |
 
+Documentos: `list_documents`, `read_document`, `create_document`, `update_document` (com `append`).
+
 Quadros e colunas podem ser referenciados **por nome**, sem diferenciar maiúsculas de minúsculas (ex.: `board: "rotina pessoal"`, `column: "Fazendo"`), o que facilita para os agentes.
 
 Exemplos do que pedir ao agente:
@@ -116,7 +121,13 @@ Exemplos do que pedir ao agente:
 
 ## Chat com agente (texto e voz)
 
-A aba **Chat** conversa com um LLM que usa as mesmas ferramentas do MCP. Configure no `.env` (veja o `.env.example`) e reinicie a API:
+A aba **Chat** conversa com um LLM que usa as mesmas ferramentas do MCP.
+
+**Jeito mais fácil:** abra **Agentes → Conexões de IA**, escolha o provedor, clique em **Testar conexão** e **Salvar**. O tutorial inicial faz isso com você. As chaves ficam no seu banco local e nunca são exibidas de volta.
+
+Em **Agentes → Meus agentes** você cria perfis (ex.: Planejador, Secretária da rotina, Desenhista) com instruções próprias, modelo e quais ferramentas cada um pode usar; no chat, escolha o agente no topo da conversa.
+
+Também dá para configurar pelo `.env` (a interface tem prioridade sobre ele):
 
 **Opção A — Anthropic (mais confiável para encadear ações)**
 ```env

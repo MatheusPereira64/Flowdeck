@@ -1,11 +1,15 @@
 import type {
   Activity,
+  Agent,
+  LlmProviderId,
   Board,
   BoardDetail,
   Card,
   CardSearchResult,
   ChatConversation,
   ChatMessage,
+  Document,
+  DocumentSummary,
   Column,
   Drawing,
   DrawingSummary,
@@ -46,6 +50,32 @@ const post = <T,>(p: string, b?: unknown) => request<T>('POST', p, b ?? {});
 const patch = <T,>(p: string, b: unknown) => request<T>('PATCH', p, b);
 const put = <T,>(p: string, b: unknown) => request<T>('PUT', p, b);
 const del = (p: string) => request<void>('DELETE', p);
+
+export type ToolInfo = { name: string; description: string; label: string; group: string; destructive?: boolean };
+export type AgentInput = Partial<Pick<Agent, 'description' | 'color' | 'emoji' | 'provider' | 'model' | 'instructions' | 'tools' | 'isDefault'>> & { name: string };
+type KeyView = { hasKey: boolean; keyPreview: string | null; keySource: 'app' | 'env' | null };
+export type LlmSettingsView = {
+  defaultProvider: LlmProviderId;
+  anthropic: { model: string } & KeyView;
+  ollama: { baseUrl: string; model: string };
+  openai: { baseUrl: string; model: string } & KeyView;
+  configuredInApp: boolean;
+};
+export type LlmSettingsInput = {
+  defaultProvider?: LlmProviderId;
+  anthropic?: { apiKey?: string; model?: string };
+  ollama?: { baseUrl?: string; model?: string };
+  openai?: { baseUrl?: string; apiKey?: string; model?: string };
+};
+export type McpInfo = {
+  platform: string;
+  serverPath: string;
+  built: boolean;
+  buildCommand: string;
+  desktopConfig: string;
+  desktopConfigPath: string;
+  claudeCodeCommand: string;
+};
 
 export type CardPatch = Partial<
   Pick<Card, 'title' | 'description' | 'priority' | 'color' | 'startDate' | 'dueDate' | 'checklist' | 'labelIds' | 'archived'>
@@ -100,12 +130,41 @@ export const api = {
       put<PlanTree>(`/plan-trees/${id}`, t),
     remove: (id: string) => del(`/plan-trees/${id}`),
   },
+  documents: {
+    list: (params: { q?: string; tag?: string } = {}) => {
+      const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][]);
+      return get<DocumentSummary[]>(`/documents?${qs}`);
+    },
+    tags: () => get<{ tag: string; count: number }[]>('/documents/tags'),
+    get: (id: string) => get<Document>(`/documents/${id}`),
+    create: (d: Partial<Pick<Document, 'title' | 'emoji' | 'content' | 'tags' | 'boardId'>> & { title: string }) => post<Document>('/documents', d),
+    update: (id: string, d: Partial<Pick<Document, 'title' | 'emoji' | 'content' | 'tags' | 'pinned' | 'boardId'>>) =>
+      patch<Document>(`/documents/${id}`, d),
+    remove: (id: string) => del(`/documents/${id}`),
+  },
+  agents: {
+    list: () => get<Agent[]>('/agents'),
+    tools: () => get<ToolInfo[]>('/agents/tools'),
+    create: (a: AgentInput) => post<Agent>('/agents', a),
+    update: (id: string, a: Partial<AgentInput>) => patch<Agent>(`/agents/${id}`, a),
+    remove: (id: string) => del(`/agents/${id}`),
+  },
+  settings: {
+    llm: () => get<LlmSettingsView>('/settings/llm'),
+    saveLlm: (s: LlmSettingsInput) => put<{ ok: true }>('/settings/llm', s),
+    testLlm: (t: { provider: LlmProviderId; apiKey?: string; baseUrl?: string; model?: string }) =>
+      post<{ ok: boolean; message: string; models?: string[] }>('/settings/llm/test', t),
+    mcp: () => get<McpInfo>('/settings/mcp'),
+  },
   chat: {
-    status: () => get<{ configured: boolean; provider: string | null; model: string | null; reason?: string }>('/chat/status'),
+    status: (agentId?: string) =>
+      get<{ configured: boolean; provider: string | null; model: string | null; agent?: string; reason?: string }>(
+        `/chat/status${agentId ? `?agentId=${agentId}` : ''}`,
+      ),
     list: () => get<ChatConversation[]>('/chat/conversations'),
     get: (id: string) => get<ChatConversation & { messages: ChatMessage[] }>(`/chat/conversations/${id}`),
-    create: () => post<ChatConversation>('/chat/conversations', {}),
-    rename: (id: string, title: string) => patch<ChatConversation>(`/chat/conversations/${id}`, { title }),
+    create: (agentId?: string | null) => post<ChatConversation>('/chat/conversations', agentId ? { agentId } : {}),
+    update: (id: string, c: { title?: string; agentId?: string | null }) => patch<ChatConversation>(`/chat/conversations/${id}`, c),
     remove: (id: string) => del(`/chat/conversations/${id}`),
     send: (id: string, content: string) =>
       post<{ userMessage: ChatMessage; assistantMessage: ChatMessage }>(`/chat/conversations/${id}/messages`, {

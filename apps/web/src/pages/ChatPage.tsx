@@ -1,6 +1,6 @@
-import type { ChatMessage, ToolCallLog } from '@kanban/core/types';
+import type { Agent, ChatMessage, ToolCallLog } from '@kanban/core/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowUp, Bot, Check, Loader2, Mic, MicOff, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { AlertTriangle, ArrowUp, Check, Loader2, Mic, MicOff, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { LogoMark } from '../components/Logo';
@@ -32,6 +32,10 @@ const TOOL_LABEL: Record<string, string> = {
   draw_flowchart: 'Desenhou um fluxograma',
   draw_mindmap: 'Desenhou um mapa mental',
   draw_shapes: 'Desenhou formas',
+  list_documents: 'Buscou documentos',
+  read_document: 'Leu um documento',
+  create_document: 'Criou um documento',
+  update_document: 'Atualizou um documento',
 };
 
 const SUGGESTIONS = [
@@ -79,12 +83,26 @@ export function ChatPage() {
     }
   }, [prefs]);
 
-  const status = useQuery({ queryKey: ['chat-status'], queryFn: api.chat.status, staleTime: 30_000 });
   const conversation = useQuery({ queryKey: ['conversation', id], queryFn: () => api.chat.get(id!), enabled: !!id });
+  const agents = useQuery({ queryKey: ['agents'], queryFn: api.agents.list });
+  // Agente escolhido para uma conversa nova (antes de existir no banco)
+  const [draftAgentId, setDraftAgentId] = useState<string | null>(null);
+  const defaultAgent = agents.data?.find((a) => a.isDefault) ?? agents.data?.[0];
+  const agentId = (id ? conversation.data?.agentId : draftAgentId) ?? defaultAgent?.id;
+  const agent = agents.data?.find((a) => a.id === agentId) ?? defaultAgent;
+  const status = useQuery({ queryKey: ['chat-status', agent?.id], queryFn: () => api.chat.status(agent?.id), staleTime: 30_000, enabled: !!agent });
+
+  const changeAgent = useMutation({
+    mutationFn: async (newId: string) => {
+      if (id) await api.chat.update(id, { agentId: newId });
+      else setDraftAgentId(newId);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['conversation', id] }),
+  });
 
   const send = useMutation({
     mutationFn: async (text: string) => {
-      const convId = id ?? (await api.chat.create()).id;
+      const convId = id ?? (await api.chat.create(agent?.id)).id;
       const res = await api.chat.send(convId, text);
       return { convId, res };
     },
@@ -128,8 +146,25 @@ export function ChatPage() {
   return (
     <div className="flex h-full flex-col">
       <header className="flex items-center gap-3 border-b border-zinc-200 px-6 py-3 dark:border-zinc-800">
-        <Bot className="size-5 text-accent-500" />
-        <h1 className="flex-1 truncate font-semibold">{conversation.data?.title ?? 'Nova conversa'}</h1>
+        <h1 className="min-w-0 flex-1 truncate font-semibold">{conversation.data?.title ?? 'Nova conversa'}</h1>
+        {agents.data && agent && (
+          <label className="flex items-center gap-1.5 text-sm" title="Agente desta conversa">
+            <span className="grid size-7 place-items-center rounded-lg text-base" style={{ background: `${agent.color}33` }}>
+              {agent.emoji}
+            </span>
+            <select
+              className="rounded-md border border-zinc-300 bg-transparent px-2 py-1 text-sm dark:border-zinc-700"
+              value={agent.id}
+              onChange={(e) => changeAgent.mutate(e.target.value)}
+            >
+              {agents.data.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.emoji} {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {status.data?.configured && (
           <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-500 dark:bg-zinc-800">
             {status.data.provider} · {status.data.model}
@@ -146,7 +181,10 @@ export function ChatPage() {
         <div className="mx-6 mt-4 flex gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-600 dark:text-amber-400">
           <AlertTriangle className="size-4 shrink-0" />
           <div>
-            O agente ainda não está configurado: {status.data.reason}. Edite o <code>.env</code> (veja <code>LLM_PROVIDER</code> no <code>.env.example</code>) e reinicie a API.
+            <strong>{status.data.agent}</strong> ainda não pode responder: {status.data.reason}.{' '}
+            <Link to="/agents?tab=connections" className="font-medium underline">
+              Configurar conexão de IA
+            </Link>
           </div>
         </div>
       )}
@@ -157,8 +195,8 @@ export function ChatPage() {
             <div className="flex flex-col items-center gap-4 pt-[10vh] text-center">
               <LogoMark size={48} />
               <div>
-                <h2 className="text-xl font-semibold">O que vamos organizar hoje?</h2>
-                <p className="mt-1 text-sm text-zinc-500">Fale ou escreva. Eu crio e movo cards, monto árvores de planos e desenho no canvas.</p>
+                <h2 className="text-xl font-semibold">{agent ? `${agent.emoji} ${agent.name}` : 'O que vamos organizar hoje?'}</h2>
+                <p className="mt-1 text-sm text-zinc-500">{agent?.description || 'Fale ou escreva. Eu crio e movo cards, monto árvores de planos e desenho no canvas.'}</p>
               </div>
               <div className="grid w-full gap-2 sm:grid-cols-2">
                 {SUGGESTIONS.map((s) => (
@@ -175,7 +213,7 @@ export function ChatPage() {
           )}
 
           {messages.map((m) => (
-            <Message key={m.id} message={m} />
+            <Message key={m.id} message={m} agent={agent} />
           ))}
           {pending && (
             <>
@@ -265,7 +303,7 @@ export function ChatPage() {
   );
 }
 
-function Message({ message }: { message: ChatMessage }) {
+function Message({ message, agent }: { message: ChatMessage; agent?: Agent }) {
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
@@ -276,7 +314,13 @@ function Message({ message }: { message: ChatMessage }) {
   return (
     <div className="flex gap-3">
       <div className="mt-0.5 shrink-0">
-        <LogoMark size={26} />
+        {agent ? (
+          <span className="grid size-7 place-items-center rounded-lg text-base" style={{ background: `${agent.color}33` }} title={agent.name}>
+            {agent.emoji}
+          </span>
+        ) : (
+          <LogoMark size={26} />
+        )}
       </div>
       <div className="min-w-0 flex-1 space-y-2">
         {message.toolCalls.length > 0 && (

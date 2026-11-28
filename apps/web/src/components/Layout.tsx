@@ -3,11 +3,13 @@ import {
   CalendarClock,
   ChevronsLeft,
   ChevronsRight,
+  FileText,
   GitBranch,
   Home,
   MessageSquare,
   MessageSquarePlus,
   Moon,
+  Bot,
   Palette,
   PenTool,
   Plus,
@@ -19,13 +21,16 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAppearance } from '../lib/appearance';
 import { LogoMark } from './Logo';
+import { OnboardingProvider } from './Onboarding';
 
 const RAIL: { to: string; label: string; icon: LucideIcon; match: string[] }[] = [
   { to: '/boards', label: 'Início', icon: Home, match: ['/boards'] },
   { to: '/chat', label: 'Chat', icon: MessageSquare, match: ['/chat'] },
+  { to: '/agents', label: 'Agentes', icon: Bot, match: ['/agents'] },
   { to: '/agenda', label: 'Agenda', icon: CalendarClock, match: ['/agenda'] },
   { to: '/drawings', label: 'Desenhos', icon: PenTool, match: ['/drawings'] },
   { to: '/plans', label: 'Planos', icon: GitBranch, match: ['/plans'] },
+  { to: '/documents', label: 'Docs', icon: FileText, match: ['/documents'] },
 ];
 
 const PANEL_KEY = 'flowdeck:panel-open';
@@ -62,6 +67,7 @@ export function Layout() {
   });
 
   return (
+    <OnboardingProvider>
     <div className="flex h-full">
       {/* Trilho de ícones */}
       <nav className="flex w-16 shrink-0 flex-col items-center gap-1 border-r border-zinc-200 bg-zinc-100 py-3 dark:border-zinc-800 dark:bg-zinc-950" aria-label="Principal">
@@ -120,6 +126,7 @@ export function Layout() {
         <Outlet context={{ theme }} />
       </main>
     </div>
+    </OnboardingProvider>
   );
 }
 
@@ -155,11 +162,21 @@ function SidePanel({ onCollapse }: { onCollapse: () => void }) {
     },
   });
 
+  const newDoc = useMutation({
+    mutationFn: () => api.documents.create({ title: 'Sem título' }),
+    onSuccess: (d) => {
+      qc.invalidateQueries({ queryKey: ['documents'] });
+      navigate(`/documents/${d.id}`);
+    },
+  });
+  const docs = useQuery({ queryKey: ['documents', '', ''], queryFn: () => api.documents.list() });
+
   const createItems = [
     { label: 'Quadro', icon: Home, run: () => navigate('/boards?new=1') },
     { label: 'Conversa com IA', icon: MessageSquarePlus, run: () => newChat.mutate() },
     { label: 'Desenho', icon: PenTool, run: () => newDrawing.mutate() },
     { label: 'Árvore de planos', icon: GitBranch, run: () => newTree.mutate() },
+    { label: 'Documento', icon: FileText, run: () => newDoc.mutate() },
   ];
 
   return (
@@ -219,6 +236,17 @@ function SidePanel({ onCollapse }: { onCollapse: () => void }) {
             <Plus className="size-3.5" /> Pergunte, construa, crie
           </button>
         </PanelSection>
+
+        {!!docs.data?.length && (
+          <PanelSection title="Documentos">
+            {docs.data.slice(0, 6).map((d) => (
+              <NavLink key={d.id} to={`/documents/${d.id}`} className={itemClass}>
+                <span className="shrink-0 text-sm">{d.emoji}</span>
+                <span className="flex-1 truncate">{d.title}</span>
+              </NavLink>
+            ))}
+          </PanelSection>
+        )}
 
         {!!trees.data?.length && (
           <PanelSection title="Árvores de planos">

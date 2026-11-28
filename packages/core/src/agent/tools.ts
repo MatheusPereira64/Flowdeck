@@ -4,6 +4,7 @@ import { listActivity } from '../services/activity.js';
 import { createBoard, getBoardDetail, listBoards, updateBoard } from '../services/boards.js';
 import { createCard, deleteCard, getCard, moveCard, searchCards, updateCard } from '../services/cards.js';
 import { createColumn } from '../services/columns.js';
+import { createDocument, getDocument, listDocuments, updateDocument } from '../services/documents.js';
 import { createDrawing, getDrawing, listDrawings, updateDrawing } from '../services/drawings.js';
 import { createLabel } from '../services/labels.js';
 import { addPlanNode, createPlanTree, getPlanTree, listPlanTrees, updatePlanNode } from '../services/planTrees.js';
@@ -64,6 +65,13 @@ async function resolveDrawing(db: Db, ref: string | undefined, title: string | u
     if (found) return getDrawing(db, found.id);
   }
   return createDrawing(db, { name: title ?? ref ?? 'Desenho do agente' });
+}
+
+async function resolveDocument(db: Db, ref: string) {
+  if (UUID_RE.test(ref)) return getDocument(db, ref);
+  const found = (await listDocuments(db, { q: ref })).find((d) => norm(d.title) === norm(ref)) ?? (await listDocuments(db, { q: ref }))[0];
+  if (!found) throw new Error(`Documento não encontrado: "${ref}". Use list_documents.`);
+  return getDocument(db, found.id);
 }
 
 async function appendToDrawing(db: Db, ref: string | undefined, title: string | undefined, build: (origin: { x: number; y: number }) => ShapeSpec[]) {
@@ -405,6 +413,54 @@ export const agentTools: AgentTool[] = [
     },
     run: ({ shapes, drawing, title }, { db }) => appendToDrawing(db, drawing, title, () => shapes),
   }),
+  tool({
+    name: 'list_documents',
+    description: 'Lista/busca documentos (projetos, esboços, anotações) por texto ou tag. Retorna título, tags e uma prévia.',
+    shape: { q: z.string().optional(), tag: z.string().optional() },
+    run: async (a, { db }) => (await listDocuments(db, a)).map(({ id, title, emoji, tags, pinned, excerpt, updatedAt }) => ({ id, title, emoji, tags, pinned, excerpt, updatedAt })),
+  }),
+  tool({
+    name: 'read_document',
+    description: 'Lê o conteúdo completo (Markdown) de um documento, por id ou título.',
+    shape: { document: z.string().describe('id ou título') },
+    run: async ({ document }, { db }) => {
+      const d = await resolveDocument(db, document);
+      return { id: d.id, title: d.title, tags: d.tags, content: d.content, url: `/documents/${d.id}` };
+    },
+  }),
+  tool({
+    name: 'create_document',
+    description: 'Cria um documento em Markdown (ex.: resumo de uma ideia, esboço de projeto, ata). Use títulos (#), listas e checklists (- [ ]).',
+    shape: {
+      title: z.string(),
+      content: z.string().describe('Markdown'),
+      emoji: z.string().optional(),
+      tags: z.array(z.string()).optional(),
+      board: z.string().optional().describe('Vincular a um quadro (id ou nome)'),
+    },
+    run: async ({ board, ...rest }, { db }) => {
+      const d = await createDocument(db, { ...rest, boardId: board ? await resolveBoardId(db, board) : null });
+      return { id: d.id, title: d.title, url: `/documents/${d.id}` };
+    },
+  }),
+  tool({
+    name: 'update_document',
+    description: 'Atualiza um documento. Use `append` para acrescentar ao final sem apagar o conteúdo; `content` substitui tudo.',
+    shape: {
+      document: z.string().describe('id ou título'),
+      title: z.string().optional(),
+      content: z.string().optional(),
+      append: z.string().optional(),
+      tags: z.array(z.string()).optional(),
+      pinned: z.boolean().optional(),
+    },
+    run: async ({ document, append, ...rest }, { db }) => {
+      const d = await resolveDocument(db, document);
+      const content = append ? `${rest.content ?? d.content}\n\n${append}`.trim() : rest.content;
+      const u = await updateDocument(db, d.id, { ...rest, ...(content !== undefined ? { content } : {}) });
+      return { id: u.id, title: u.title, url: `/documents/${u.id}` };
+    },
+  }),
 ];
 
 export const agentToolMap = new Map(agentTools.map((t) => [t.name, t]));
@@ -413,4 +469,40 @@ export const agentToolMap = new Map(agentTools.map((t) => [t.name, t]));
 export function toolJsonSchema(t: AgentTool): Record<string, unknown> {
   const { $schema: _ignored, ...schema } = z.toJSONSchema(z.object(t.shape)) as Record<string, unknown>;
   return schema;
+}
+
+/** Rótulos e grupos para a interface (menu de ferramentas dos agentes). */
+export const TOOL_META: Record<string, { label: string; group: 'Quadros' | 'Cards' | 'Árvores' | 'Desenhos' | 'Documentos'; destructive?: boolean }> = {
+  list_boards: { label: 'Listar quadros', group: 'Quadros' },
+  get_board: { label: 'Ler quadro', group: 'Quadros' },
+  create_board: { label: 'Criar quadro', group: 'Quadros' },
+  update_board: { label: 'Personalizar quadro (cor/fundo)', group: 'Quadros' },
+  create_column: { label: 'Criar coluna', group: 'Quadros' },
+  create_label: { label: 'Criar etiqueta', group: 'Quadros' },
+  recent_activity: { label: 'Ver histórico', group: 'Quadros' },
+  create_card: { label: 'Criar card', group: 'Cards' },
+  update_card: { label: 'Editar card', group: 'Cards' },
+  toggle_checklist_item: { label: 'Marcar checklist', group: 'Cards' },
+  move_card: { label: 'Mover card', group: 'Cards' },
+  complete_card: { label: 'Concluir card', group: 'Cards' },
+  delete_card: { label: 'Excluir card', group: 'Cards', destructive: true },
+  search_cards: { label: 'Buscar cards', group: 'Cards' },
+  upcoming_deadlines: { label: 'Consultar prazos', group: 'Cards' },
+  list_plan_trees: { label: 'Listar árvores', group: 'Árvores' },
+  get_plan_tree: { label: 'Ler árvore', group: 'Árvores' },
+  create_plan_tree: { label: 'Criar árvore', group: 'Árvores' },
+  add_plan_node: { label: 'Adicionar etapa', group: 'Árvores' },
+  update_plan_node: { label: 'Editar etapa', group: 'Árvores' },
+  list_drawings: { label: 'Listar desenhos', group: 'Desenhos' },
+  draw_flowchart: { label: 'Desenhar fluxograma', group: 'Desenhos' },
+  draw_mindmap: { label: 'Desenhar mapa mental', group: 'Desenhos' },
+  draw_shapes: { label: 'Desenhar formas', group: 'Desenhos' },
+  list_documents: { label: 'Buscar documentos', group: 'Documentos' },
+  read_document: { label: 'Ler documento', group: 'Documentos' },
+  create_document: { label: 'Criar documento', group: 'Documentos' },
+  update_document: { label: 'Editar documento', group: 'Documentos' },
+};
+
+export function toolCatalog() {
+  return agentTools.map((t) => ({ name: t.name, description: t.description, ...(TOOL_META[t.name] ?? { label: t.name, group: 'Cards' as const }) }));
 }
