@@ -3,6 +3,11 @@ import { agentToolMap, agentTools, toolJsonSchema, type AgentTool, type ToolCall
 import type { LlmConfig } from './config.js';
 
 export type HistoryMessage = { role: 'user' | 'assistant'; content: string };
+/** Eventos emitidos durante a execução (streaming). */
+export type AgentEvent =
+  | { type: 'text'; delta: string }
+  | { type: 'tool_start'; id: string; name: string; args: Record<string, unknown> }
+  | { type: 'tool_end'; id: string; name: string; ok: boolean; summary: string };
 export type AgentResult = { text: string; toolCalls: ToolCallLog[] };
 
 const MAX_STEPS = 12;
@@ -121,7 +126,7 @@ async function runOpenAi(cfg: Extract<LlmConfig, { provider: 'openai-compatible'
 }
 
 /** `allowedTools` vazio = todas as ferramentas. */
-export function runAgent(cfg: LlmConfig, system: string, history: HistoryMessage[], ctx: ToolContext, allowedTools: string[] = []) {
+export function runAgent(cfg: LlmConfig, system: string, history: HistoryMessage[], ctx: ToolContext, allowedTools: string[] = [], _onEvent?: (e: AgentEvent) => void) {
   const toolset = allowedTools.length ? agentTools.filter((t) => allowedTools.includes(t.name)) : agentTools;
   return cfg.provider === 'anthropic' ? runAnthropic(cfg, system, history, ctx, toolset) : runOpenAi(cfg, system, history, ctx, toolset);
 }

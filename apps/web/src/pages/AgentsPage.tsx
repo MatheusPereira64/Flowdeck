@@ -1,6 +1,7 @@
 import type { Agent } from '@kanban/core/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, Cable, GraduationCap, MessageSquare, Mic, Plus, Settings2, Star } from 'lucide-react';
+import { Bot, Cable, CalendarClock, GraduationCap, MessageSquare, Mic, Plus, Settings2, Star } from 'lucide-react';
+import { RoutinesTab } from '../components/agents/RoutinesTab';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AGENT_TEMPLATES, AgentEditor } from '../components/agents/AgentEditor';
@@ -13,6 +14,7 @@ import { api, type AgentInput } from '../lib/api';
 
 const TABS = [
   { id: 'agents', label: 'Meus agentes', icon: Bot },
+  { id: 'routines', label: 'Rotinas', icon: CalendarClock },
   { id: 'connections', label: 'Conexões de IA', icon: Settings2 },
   { id: 'mcp', label: 'Agentes externos (MCP)', icon: Cable },
   { id: 'voice', label: 'Voz', icon: Mic },
@@ -53,6 +55,7 @@ export function AgentsPage() {
       <div className="flex-1 overflow-y-auto p-3 md:p-6">
         <div className="mx-auto max-w-4xl">
           {tab === 'agents' && <AgentsList />}
+          {tab === 'routines' && <RoutinesTab />}
           {tab === 'connections' && <ProviderSetup />}
           {tab === 'mcp' && <McpSetup />}
           {tab === 'voice' && <VoiceTest />}

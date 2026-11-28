@@ -1,6 +1,8 @@
 import type {
   Activity,
   Agent,
+  AgentRoutine,
+  RoutineSchedule,
   LlmProviderId,
   Board,
   BoardDetail,
@@ -62,6 +64,8 @@ export type MyDay = {
   doneToday: MyDayItem[];
   stats: { planned: number; done: number };
 };
+export type RoutineInput = { name: string; agentId?: string | null; prompt: string; schedule: RoutineSchedule; output?: 'document' | 'conversation'; enabled?: boolean };
+export type RoutineTemplate = { key: string; name: string; prompt: string; schedule: RoutineSchedule; output: 'document' | 'conversation'; scheduleText: string };
 export type CardTemplate = { id: string; name: string; title: string; description: string; priority: Card['priority']; color: string | null; checklist: Card['checklist']; createdAt: string };
 export type ToolInfo = { name: string; description: string; label: string; group: string; destructive?: boolean };
 export type AgentInput = Partial<Pick<Agent, 'description' | 'color' | 'emoji' | 'provider' | 'model' | 'instructions' | 'tools' | 'isDefault'>> & { name: string };
@@ -172,6 +176,14 @@ export const api = {
     create: (a: AgentInput) => post<Agent>('/agents', a),
     update: (id: string, a: Partial<AgentInput>) => patch<Agent>(`/agents/${id}`, a),
     remove: (id: string) => del(`/agents/${id}`),
+  },
+  routines: {
+    list: () => get<(AgentRoutine & { scheduleText: string })[]>('/routines'),
+    templates: () => get<RoutineTemplate[]>('/routines/templates'),
+    create: (r: RoutineInput) => post<AgentRoutine>('/routines', r),
+    update: (id: string, r: Partial<RoutineInput>) => patch<AgentRoutine>(`/routines/${id}`, r),
+    remove: (id: string) => del(`/routines/${id}`),
+    run: (id: string) => post<{ ok?: boolean; skipped?: boolean; conversationId?: string; documentId?: string }>(`/routines/${id}/run`),
   },
   settings: {
     llm: () => get<LlmSettingsView>('/settings/llm'),

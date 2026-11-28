@@ -300,7 +300,7 @@ export const agentTools: AgentTool[] = [
   }),
   tool({
     name: 'search_cards',
-    description: 'Busca cards em todos os quadros por texto, prioridade e prazo. Por padrão ignora concluídos.',
+    description: 'Busca cards em todos os quadros por texto, prioridade, prazo, concluídos recentemente (completedAfter) ou parados (staleDays). Por padrão ignora concluídos.',
     shape: {
       q: z.string().optional(),
       board: z.string().optional().describe('id ou nome do quadro'),
@@ -309,6 +309,8 @@ export const agentTools: AgentTool[] = [
       dueAfter: dateArg.optional(),
       overdue: z.boolean().optional(),
       includeCompleted: z.boolean().optional(),
+      completedAfter: dateArg.optional().describe('concluídos a partir desta data (ex.: há 7 dias)'),
+      staleDays: z.number().int().min(1).optional().describe('cards sem alteração há N dias'),
       limit: z.number().int().min(1).max(200).optional(),
     },
     run: async ({ board, ...rest }, { db }) => {

@@ -23,11 +23,11 @@ Objetivo: o Flowdeck lembrar e repetir as coisas por você.
 | Visão "Meu dia" | Atrasados, hoje, em andamento e próximos dias de **todos** os quadros, com ações rápidas (concluir, adiar para amanhã) e "planejar meu dia com o agente". | ✅ |
 | Lembretes | Notificações do navegador para prazos (no horário e com antecedência configurável) e um resumo diário. | ✅ |
 
-## Etapa 2 — Agentes proativos ⏳ (próxima)
+## Etapa 2 — Agentes proativos 🚧
 
 | Item | Descrição |
 | --- | --- |
-| Rotinas de agente agendadas | Ex.: "Revisor semanal" toda sexta: resume o que avançou, aponta cards parados e sugere prioridades num documento. |
+| Rotinas de agente agendadas ✅ | Ex.: "Revisão semanal" toda sexta: resume o que avançou, aponta cards parados e sugere prioridades num documento. Modelos: Revisão semanal, Plano do dia, Faxina de atrasados. |
 | Streaming | Resposta e ações aparecendo em tempo real no chat (SSE). |
 | Confirmação de ações sensíveis | O agente propõe ("mover 5 cards", "excluir") e você aprova com um clique. |
 

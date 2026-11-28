@@ -43,6 +43,13 @@
       "when": 1795887837496,
       "tag": "0005_uneven_thunderbird",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795894528423,
+      "tag": "0006_confused_toro",
+      "breakpoints": true
     }
   ]
 }

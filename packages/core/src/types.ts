@@ -22,6 +22,8 @@ export type PlanTreeSummary = Omit<PlanTree, 'nodes' | 'edges'> & { nodeCount: n
 export type CardComment = Jsonify<InferSelectModel<typeof s.cardComments>>;
 export type Document = Jsonify<InferSelectModel<typeof s.documents>>;
 export type DocumentSummary = Omit<Document, 'content'> & { excerpt: string };
+export type AgentRoutine = Jsonify<InferSelectModel<typeof s.agentRoutines>>;
+export type { RoutineSchedule } from './schema.js';
 export type Agent = Jsonify<InferSelectModel<typeof s.agents>>;
 export type { LlmProviderId } from './schema.js';
 export type ChatConversation = Jsonify<InferSelectModel<typeof s.chatConversations>>;

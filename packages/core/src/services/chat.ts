@@ -8,7 +8,7 @@ export async function listConversations(db: Db) {
   return db.select().from(chatConversations).orderBy(desc(chatConversations.updatedAt)).limit(100);
 }
 
-export async function createConversation(db: Db, input: { title?: string } = {}) {
+export async function createConversation(db: Db, input: { title?: string; agentId?: string | null } = {}) {
   const data = createConversationSchema.parse(input);
   const [c] = await db.insert(chatConversations).values(data).returning();
   return c!;

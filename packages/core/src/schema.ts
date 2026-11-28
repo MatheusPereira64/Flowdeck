@@ -224,6 +224,27 @@ export const appSettings = pgTable('app_settings', {
     .$onUpdate(() => new Date()),
 });
 
+export type RoutineSchedule = { freq: 'daily' | 'weekdays' | 'weekly'; weekdays?: number[]; time: string };
+
+/** Rotinas de agente: um prompt executado automaticamente num horário (ex.: revisão semanal). */
+export const agentRoutines = pgTable('agent_routines', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  agentId: uuid('agent_id').references(() => agents.id, { onDelete: 'set null' }),
+  prompt: text('prompt').notNull(),
+  schedule: jsonb('schedule').$type<RoutineSchedule>().notNull(),
+  /** 'document' salva o resultado em Documentos; 'conversation' deixa só a conversa */
+  output: text('output').$type<'document' | 'conversation'>().notNull().default('document'),
+  enabled: boolean('enabled').notNull().default(true),
+  nextRunAt: timestamp('next_run_at', { withTimezone: true }),
+  lastRunAt: timestamp('last_run_at', { withTimezone: true }),
+  lastStatus: text('last_status').$type<'ok' | 'error' | 'running'>(),
+  lastMessage: text('last_message'),
+  lastConversationId: uuid('last_conversation_id'),
+  lastDocumentId: uuid('last_document_id'),
+  ...timestamps,
+});
+
 export const chatConversations = pgTable('chat_conversations', {
   id: uuid('id').primaryKey().defaultRandom(),
   title: text('title').notNull().default('Nova conversa'),

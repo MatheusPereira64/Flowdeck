@@ -109,6 +109,10 @@ export const cardQuerySchema = z.object({
   overdue: queryBool.optional(),
   includeCompleted: queryBool.optional(),
   includeArchived: queryBool.optional(),
+  /** concluídos a partir desta data (implica incluir concluídos) */
+  completedAfter: dateInput.optional(),
+  /** sem alterações há N dias (cards parados) */
+  staleDays: z.coerce.number().int().min(1).max(365).optional(),
   limit: z.coerce.number().int().min(1).max(500).optional(),
 });
 
@@ -216,3 +220,17 @@ export const documentQuerySchema = z.object({
 });
 
 export const commentSchema = z.object({ content: z.string().trim().min(1).max(10_000) });
+
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'horário no formato HH:MM');
+export const routineScheduleSchema = z
+  .object({ freq: z.enum(['daily', 'weekdays', 'weekly']), weekdays: z.array(z.number().int().min(0).max(6)).max(7).optional(), time: hhmm })
+  .refine((s) => s.freq !== 'weekly' || (s.weekdays?.length ?? 0) > 0, 'escolha ao menos um dia da semana');
+export const routineInputSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  agentId: z.uuid().nullable().optional(),
+  prompt: z.string().trim().min(1).max(8000),
+  schedule: routineScheduleSchema,
+  output: z.enum(['document', 'conversation']).optional(),
+  enabled: z.boolean().optional(),
+});
+export const routineUpdateSchema = routineInputSchema.partial();

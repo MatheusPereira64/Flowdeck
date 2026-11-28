@@ -9,6 +9,7 @@ import { cardRoutes } from './routes/cards.js';
 import { agentRoutes } from './routes/agents.js';
 import { chatRoutes } from './routes/chat.js';
 import { documentRoutes } from './routes/documents.js';
+import { routineRoutes } from './routes/routines.js';
 import { settingsRoutes } from './routes/settings.js';
 import { drawingRoutes } from './routes/drawings.js';
 import { planTreeRoutes } from './routes/planTrees.js';
@@ -45,7 +46,7 @@ export async function buildApp(opts: { db?: Db; webOrigin?: string; logger?: boo
   await app.register(swagger, {
     openapi: {
       info: { title: 'Kanban Local API', version: '0.1.0', description: 'API dos quadros, desenhos e árvores de planos' },
-      tags: [{ name: 'boards' }, { name: 'columns' }, { name: 'cards' }, { name: 'labels' }, { name: 'drawings' }, { name: 'plan-trees' }, { name: 'chat' }, { name: 'agents' }, { name: 'settings' }, { name: 'documents' }],
+      tags: [{ name: 'boards' }, { name: 'columns' }, { name: 'cards' }, { name: 'labels' }, { name: 'drawings' }, { name: 'plan-trees' }, { name: 'chat' }, { name: 'agents' }, { name: 'settings' }, { name: 'documents' }, { name: 'routines' }],
     },
   });
   await app.register(swaggerUi, { routePrefix: '/docs' });
@@ -75,6 +76,7 @@ export async function buildApp(opts: { db?: Db; webOrigin?: string; logger?: boo
   await app.register(agentRoutes, { prefix: '/api' });
   await app.register(settingsRoutes, { prefix: '/api' });
   await app.register(documentRoutes, { prefix: '/api' });
+  await app.register(routineRoutes, { prefix: '/api' });
 
   return app;
 }

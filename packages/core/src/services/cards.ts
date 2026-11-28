@@ -234,7 +234,9 @@ export async function searchCards(db: Db, query: CardQuery = {}) {
   const q = cardQuerySchema.parse(query);
   const conds: SQL[] = [];
   if (!q.includeArchived) conds.push(eq(cards.archived, false));
-  if (!q.includeCompleted) conds.push(isNull(cards.completedAt));
+  if (q.completedAfter) conds.push(gte(cards.completedAt, q.completedAfter));
+  else if (!q.includeCompleted) conds.push(isNull(cards.completedAt));
+  if (q.staleDays) conds.push(lt(cards.updatedAt, new Date(Date.now() - q.staleDays * 86_400_000)));
   if (q.boardId) conds.push(eq(cards.boardId, q.boardId));
   if (q.priority) conds.push(eq(cards.priority, q.priority));
   if (q.q) {
