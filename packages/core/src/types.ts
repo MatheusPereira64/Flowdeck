@@ -39,6 +39,7 @@ export type Activity = Jsonify<InferSelectModel<typeof s.activity>>;
 
 export type BoardDetail = Board & {
   labels: Label[];
+  dependencies: { cardId: string; blockedById: string }[];
   columns: (Column & { cards: (Card & { attachmentCount: number; commentCount: number; blockedBy: number })[] })[];
 };
 export type CardSearchResult = Omit<Card, 'labelIds'> & { columnName: string; boardName: string; boardColor: string };

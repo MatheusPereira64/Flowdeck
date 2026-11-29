@@ -1,7 +1,7 @@
-import { asc, eq, inArray, max } from 'drizzle-orm';
+import { and, asc, eq, inArray, max } from 'drizzle-orm';
 import type { Db } from '../db.js';
 import { NotFoundError } from '../errors.js';
-import { attachments, boards, cardComments, cardLabels, cards, columns, labels } from '../schema.js';
+import { attachments, boards, cardComments, cardDependencies, cardLabels, cards, columns, labels } from '../schema.js';
 import { sql } from 'drizzle-orm';
 import { openBlockerCounts } from './dependencies.js';
 import { createBoardSchema, updateBoardSchema, type CreateBoardInput, type UpdateBoardInput } from '../validation.js';
@@ -88,6 +88,12 @@ export async function getBoardDetail(db: Db, id: string) {
     : [[], []];
   const attMap = new Map(attCounts.map((r) => [r.id, r.n]));
   const blockers = await openBlockerCounts(db, activeIds);
+  const dependencies = activeIds.length
+    ? await db
+        .select({ cardId: cardDependencies.cardId, blockedById: cardDependencies.blockedById })
+        .from(cardDependencies)
+        .where(and(inArray(cardDependencies.cardId, activeIds), inArray(cardDependencies.blockedById, activeIds)))
+    : [];
   const comMap = new Map(comCounts.map((r) => [r.id, r.n]));
   const labelsByCard = new Map<string, string[]>();
   for (const l of links) {
@@ -98,6 +104,8 @@ export async function getBoardDetail(db: Db, id: string) {
   return {
     ...board,
     labels: boardLabels,
+    /** Bloqueios entre cards deste quadro (para a linha do tempo) */
+    dependencies,
     columns: cols.map((col) => ({
       ...col,
       cards: active

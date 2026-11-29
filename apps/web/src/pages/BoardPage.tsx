@@ -1,11 +1,12 @@
 import type { Card, Column, Priority } from '@kanban/core/types';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarDays, History, KanbanSquare, List, Search, Settings2, Zap } from 'lucide-react';
+import { CalendarDays, ChartGantt, History, KanbanSquare, List, Search, Settings2, Zap } from 'lucide-react';
 import { AutomationsModal } from '../components/AutomationsModal';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ActivityModal, BoardSettingsModal } from '../components/BoardModals';
 import { CardModal } from '../components/CardModal';
+import { TimelineView } from '../components/views/TimelineView';
 import { ColumnSettingsModal } from '../components/ColumnSettingsModal';
 import { Button, ErrorBox, inputClass, PageHeader } from '../components/ui';
 import { CalendarView } from '../components/views/CalendarView';
@@ -19,6 +20,7 @@ const VIEWS = [
   { id: 'board', label: 'Quadro', icon: KanbanSquare },
   { id: 'list', label: 'Lista', icon: List },
   { id: 'calendar', label: 'Calendário', icon: CalendarDays },
+  { id: 'timeline', label: 'Linha do tempo', icon: ChartGantt },
 ] as const;
 type ViewId = (typeof VIEWS)[number]['id'];
 
@@ -142,6 +144,7 @@ export function BoardPage() {
         )}
         {view === 'list' && <ListView board={b} labels={labels} cardFilter={cardFilter} onOpenCard={setOpenCardId} />}
         {view === 'calendar' && <CalendarView board={b} cardFilter={cardFilter} onOpenCard={setOpenCardId} onDraggingChange={onDraggingChange} />}
+        {view === 'timeline' && <TimelineView board={b} cardFilter={cardFilter} onOpenCard={setOpenCardId} onDraggingChange={onDraggingChange} />}
       </div>
 
       <CardModal card={openCard} board={b} onClose={() => setOpenCardId(null)} />

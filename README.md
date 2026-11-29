@@ -6,7 +6,7 @@
 
 **Kanban local para rotina e projetos — operado por você e pelos seus agentes de IA.**
 
-Quadros estilo Trello, lista, calendário, documentos, árvores de planos e um quadro branco estilo Excalidraw.
+Quadros estilo Trello, lista, calendário, linha do tempo, painel de métricas, automações, documentos, árvores de planos e um quadro branco estilo Excalidraw.
 Fale ou escreva o que está pensando e o agente cria cards, organiza prazos, monta planos e desenha por você.
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
@@ -45,13 +45,14 @@ Fale ou escreva o que está pensando e o agente cria cards, organiza prazos, mon
 | | |
 | --- | --- |
 | ☀️ **Meu dia** | Atrasados, hoje, em andamento e próximos 7 dias de todos os quadros, com concluir/adiar em um clique, "Planejar meu dia com o agente" e **lembretes** (aviso antes do prazo e resumo diário). |
-| 🗂️ **Quadros** | Kanban com arrastar e soltar (colunas e cards), **Lista** com edição inline e **Calendário** para reagendar arrastando. Fundo por quadro, capas, etiquetas, prioridades, prazos, checklist e limite WIP. |
+| 🗂️ **Quadros** | Kanban com arrastar e soltar (colunas e cards), **Lista** com edição inline , **Calendário** e **Linha do tempo** (Gantt) para reagendar arrastando. Fundo por quadro, capas, etiquetas, prioridades, prazos, checklist e limite WIP. |
 | 🃏 **Card completo** | Status, concluir, etiquetas, datas, **repetição** (diária, dias úteis, semanal, mensal), descrição em Markdown, checklist, comentários e histórico. Mover/copiar entre quadros, templates e link compartilhável. |
 | 🤖 **Agentes de IA** | Chat com **voz** (pt-BR). **Rotinas agendadas** (ex.: revisão semanal toda sexta, salva em Documentos), respostas em **streaming** e **confirmação** antes de ações sensíveis. Perfis de agente com personalidade, modelo e **permissões por ferramenta**. Conexões Anthropic, Ollama (local) ou OpenAI configuradas pela interface. |
 | 📄 **Documentos** | Projetos, esboços e notas em Markdown com pré-visualização, tags, fixar e vínculo com quadros. |
 | 🌳 **Árvores de planos** | Objetivos → etapas com status, notas, layout automático e vínculo com cards. |
 | ✏️ **Desenhos** | Quadro branco com Excalidraw, salvo automaticamente — e o agente também desenha (fluxogramas, mapas mentais, formas). |
 | 🔌 **MCP** | 31 ferramentas para Claude Desktop, Claude Code e outros clientes MCP. |
+| 📈 **Linha do tempo** | Gantt do quadro: arraste para mudar datas, veja dependências e conflitos. |
 | 🔒 **Dependências e subtarefas** | "Bloqueado por" entre cards e itens de checklist que viram cards vinculados. |
 | ⚡ **Automações** | Regras "quando → então" por quadro: ao mover para Concluído, marcar o checklist; ao adicionar "Urgente", subir a prioridade... |
 | 📊 **Painel** | Ritmo semanal, gargalos por coluna, cards parados e progresso dos planos — com análise pela IA. |
