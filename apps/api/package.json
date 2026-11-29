@@ -7,11 +7,14 @@
     "dev": "tsx watch src/server.ts",
     "start": "node dist/server.js",
     "build": "tsup",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "serve": "tsx src/server.ts --serve-web",
+    "serve:lan": "tsx src/server.ts --serve-web --lan"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
     "@fastify/multipart": "^10.1.9",
+    "@fastify/static": "^9.3.0",
     "@fastify/swagger": "^9.9.5",
     "@fastify/swagger-ui": "^6.1.5",
     "@kanban/core": "workspace:*",

@@ -52,6 +52,7 @@ Fale ou escreva o que está pensando e o agente cria cards, organiza prazos, mon
 | 🌳 **Árvores de planos** | Objetivos → etapas com status, notas, layout automático e vínculo com cards. |
 | ✏️ **Desenhos** | Quadro branco com Excalidraw, salvo automaticamente — e o agente também desenha (fluxogramas, mapas mentais, formas). |
 | 🔌 **MCP** | 31 ferramentas para Claude Desktop, Claude Code e outros clientes MCP. |
+| 📱 **Acesso pela rede** | Abra no celular pelo Wi-Fi de casa, protegido por senha. |
 | 💾 **Backup** | Backups automáticos diários, exportação completa (com anexos) e em Markdown, restauração com um clique. |
 | 📈 **Linha do tempo** | Gantt do quadro: arraste para mudar datas, veja dependências e conflitos. |
 | 🔒 **Dependências e subtarefas** | "Bloqueado por" entre cards e itens de checklist que viram cards vinculados. |
@@ -154,8 +155,18 @@ Abra **http://localhost:5173** — o tutorial de boas-vindas guia o resto.
 | `pnpm db:generate` | gera migration após alterar `packages/core/src/schema.ts` |
 | `pnpm db:seed` / `pnpm db:seed:demo` | dados de exemplo simples / completos |
 | `pnpm typecheck` / `pnpm build` | checagem de tipos / build de todos os pacotes |
+| `pnpm start` | versão otimizada: builda o front e a API serve tudo em **http://localhost:3333** |
+| `pnpm dev:lan` / `pnpm start:lan` | igual a `dev`/`start`, mas aceitando acesso de outros aparelhos da rede |
 
 Para atualizar: `git pull`, `pnpm install`, `pnpm db:migrate` e reinicie o `pnpm dev`.
+
+### Usar no celular (rede de casa)
+
+1. No computador, abra **Dados → Acesso pela rede** e defina uma senha (sem senha, só o próprio computador acessa).
+2. Inicie com `pnpm dev:lan` (ou `pnpm start:lan`). A página mostra os endereços, ex.: `http://192.168.0.10:5173`.
+3. No celular, no mesmo Wi-Fi, abra o endereço e entre com a senha — a sessão dura 30 dias.
+
+O Windows pode perguntar sobre o Firewall: permita em **redes privadas**. A conexão é HTTP, então use só na rede de casa (para acessar de fora, prefira uma VPN como Tailscale). Tentativas de login erradas são limitadas e dá para encerrar as sessões de todos os aparelhos.
 
 ## Agentes de IA
 

@@ -26,5 +26,6 @@ export * from './services/dashboard.js';
 export * from './services/automations.js';
 export * from './services/dependencies.js';
 export * from './services/backup.js';
+export * from './services/auth.js';
 export * from './agent/tools.js';
 export type * from './types.js';

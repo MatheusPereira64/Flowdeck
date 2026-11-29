@@ -17,6 +17,11 @@ import { planTreeRoutes } from './routes/planTrees.js';
 import { attachmentRoutes } from './routes/attachments.js';
 import { automationRoutes } from './routes/automations.js';
 import { backupRoutes } from './routes/backup.js';
+import { authRoutes, registerAuthGuard } from './auth.js';
+import fastifyStatic from '@fastify/static';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { repoRoot } from '@kanban/core';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -27,7 +32,7 @@ declare module 'fastify' {
   }
 }
 
-export async function buildApp(opts: { db?: Db; webOrigin?: string; logger?: boolean } = {}): Promise<FastifyInstance> {
+export async function buildApp(opts: { db?: Db; webOrigin?: string; logger?: boolean; serveWeb?: boolean } = {}): Promise<FastifyInstance> {
   const app = Fastify({
     logger: opts.logger ?? { level: 'info', transport: undefined },
     bodyLimit: 25 * 1024 * 1024, // cenas do Excalidraw com imagens podem ser grandes
@@ -42,6 +47,8 @@ export async function buildApp(opts: { db?: Db; webOrigin?: string; logger?: boo
     req.actor = actor && /^[\w:.-]{1,64}$/.test(actor) ? actor : 'user';
   });
 
+  registerAuthGuard(app);
+
   await app.register(cors, {
     origin: opts.webOrigin ?? process.env.WEB_ORIGIN ?? 'http://localhost:5173',
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
@@ -50,7 +57,7 @@ export async function buildApp(opts: { db?: Db; webOrigin?: string; logger?: boo
   await app.register(swagger, {
     openapi: {
       info: { title: 'Kanban Local API', version: '0.1.0', description: 'API dos quadros, desenhos e árvores de planos' },
-      tags: [{ name: 'boards' }, { name: 'columns' }, { name: 'cards' }, { name: 'labels' }, { name: 'drawings' }, { name: 'plan-trees' }, { name: 'chat' }, { name: 'agents' }, { name: 'settings' }, { name: 'documents' }, { name: 'routines' }, { name: 'attachments' }, { name: 'dashboard' }, { name: 'automations' }, { name: 'backup' }, { name: 'search' }],
+      tags: [{ name: 'boards' }, { name: 'columns' }, { name: 'cards' }, { name: 'labels' }, { name: 'drawings' }, { name: 'plan-trees' }, { name: 'chat' }, { name: 'agents' }, { name: 'settings' }, { name: 'documents' }, { name: 'routines' }, { name: 'attachments' }, { name: 'dashboard' }, { name: 'automations' }, { name: 'backup' }, { name: 'auth' }, { name: 'search' }],
     },
   });
   await app.register(swaggerUi, { routePrefix: '/docs' });
@@ -85,6 +92,21 @@ export async function buildApp(opts: { db?: Db; webOrigin?: string; logger?: boo
   await app.register(attachmentRoutes, { prefix: '/api' });
   await app.register(automationRoutes, { prefix: '/api' });
   await app.register(backupRoutes, { prefix: '/api' });
+  await app.register(authRoutes, { prefix: '/api' });
+
+  // Modo "produção"/rede: a própria API entrega o front buildado (apps/web/dist)
+  const webDist = resolve(repoRoot(), 'apps', 'web', 'dist');
+  if (opts.serveWeb && existsSync(resolve(webDist, 'index.html'))) {
+    await app.register(fastifyStatic, { root: webDist, wildcard: false, index: ['index.html'] });
+    app.get('/*', { schema: { hide: true } }, (req, reply) => {
+      const path = req.url.split('?')[0]!;
+      if (path.startsWith('/api/') || path.startsWith('/docs')) return reply.callNotFound();
+      // Arquivos existentes são servidos pelo static; o resto é rota do React (SPA)
+      return reply.sendFile(path.includes('.') && existsSync(resolve(webDist, `.${path}`)) ? path.slice(1) : 'index.html');
+    });
+  } else if (opts.serveWeb) {
+    app.log.warn('apps/web/dist não encontrado: rode "pnpm --filter @kanban/web build" para servir o front pela API');
+  }
 
   return app;
 }

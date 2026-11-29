@@ -77,7 +77,10 @@ export async function exportAll(db: Db, opts: { includeSecrets?: boolean; includ
   const counts: Backup['counts'] = {};
   for (const [name, table] of Object.entries(TABLES) as [TableName, PgTable][]) {
     let rows = (await db.select().from(table)) as Record<string, unknown>[];
-    if (name === 'appSettings' && !opts.includeSecrets) rows = rows.map((r) => ({ ...r, value: stripSecrets(r.value) }));
+    if (name === 'appSettings') {
+      rows = rows.filter((r) => !LOCAL_SETTINGS.has(r.key as string));
+      if (!opts.includeSecrets) rows = rows.map((r) => ({ ...r, value: stripSecrets(r.value) }));
+    }
     tables[name] = rows;
     counts[name] = rows.length;
   }

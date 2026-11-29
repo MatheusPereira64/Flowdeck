@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArchiveRestore, CheckCircle2, Download, FileText, HardDriveDownload, Loader2, Save, Upload } from 'lucide-react';
+import { AlertTriangle, ArchiveRestore, CheckCircle2, Copy, Download, FileText, HardDriveDownload, KeyRound, Loader2, LogOut, Save, Smartphone, Upload } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { formatBytes } from '../components/Attachments';
 import { Button, PageHeader, inputClass } from '../components/ui';
@@ -99,6 +99,14 @@ export function DataPage() {
               <AlertTriangle className="mt-0.5 size-5 shrink-0" /> {error}
             </div>
           )}
+
+          <Section
+            id="rede"
+            title="Acesso pela rede"
+            description="Use o Flowdeck no celular ou em outro computador da sua casa. Fora deste computador, sempre pede senha."
+          >
+            <NetworkAccess />
+          </Section>
 
           <Section
             title="Backup automático"
@@ -228,6 +236,139 @@ export function DataPage() {
           </Section>
         </div>
       </div>
+    </div>
+  );
+}
+
+function NetworkAccess() {
+  const qc = useQueryClient();
+  const status = useQuery({ queryKey: ['auth-status'], queryFn: api.auth.status });
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [confirmPw, setConfirmPw] = useState('');
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [changing, setChanging] = useState(false);
+  const refresh = () => qc.invalidateQueries({ queryKey: ['auth-status'] });
+  const done = (text: string) => {
+    setMsg({ ok: true, text });
+    setCurrent('');
+    setNext('');
+    setConfirmPw('');
+    setChanging(false);
+    refresh();
+  };
+  const fail = (e: unknown) => setMsg({ ok: false, text: e instanceof Error ? e.message : 'Erro' });
+  const setPw = useMutation({ mutationFn: () => api.auth.setPassword(next, current || undefined), onSuccess: () => done('Senha salva.'), onError: fail });
+  const removePw = useMutation({ mutationFn: () => api.auth.removePassword(current), onSuccess: () => done('Senha removida: acesso pela rede desativado.'), onError: fail });
+  const requireLocal = useMutation({ mutationFn: api.auth.setRequireLocal, onSuccess: refresh, onError: fail });
+  const revoke = useMutation({ mutationFn: api.auth.revoke, onSuccess: () => done('Sessões dos outros aparelhos encerradas.'), onError: fail });
+  const logout = useMutation({ mutationFn: api.auth.logout, onSuccess: () => window.location.reload() });
+
+  const st = status.data;
+  if (!st) return <Loader2 className="size-5 animate-spin text-zinc-400" />;
+  const port = window.location.port ? `:${window.location.port}` : '';
+  const urls = st.lanAddresses.map((ip) => `${window.location.protocol}//${ip}${port}`);
+  const mismatch = next && confirmPw && next !== confirmPw;
+  const showForm = !st.passwordSet || changing;
+
+  return (
+    <div className="space-y-4 text-sm">
+      {st.passwordSet ? (
+        <p className="flex items-center gap-2 text-emerald-500">
+          <CheckCircle2 className="size-4" /> Senha definida — acesso pela rede liberado com login.
+        </p>
+      ) : (
+        <p className="flex items-center gap-2 text-zinc-500">
+          <KeyRound className="size-4" /> Sem senha: só este computador acessa o Flowdeck.
+        </p>
+      )}
+
+      {showForm ? (
+        <form
+          className="max-w-sm space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setMsg(null);
+            setPw.mutate();
+          }}
+        >
+          {st.passwordSet && (
+            <input type="password" autoComplete="current-password" placeholder="Senha atual" value={current} onChange={(e) => setCurrent(e.target.value)} className={inputClass} />
+          )}
+          <input type="password" autoComplete="new-password" placeholder="Nova senha (mín. 6 caracteres)" value={next} onChange={(e) => setNext(e.target.value)} className={inputClass} />
+          <input type="password" autoComplete="new-password" placeholder="Repita a nova senha" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} className={inputClass} />
+          {mismatch && <p className="text-xs text-red-500">As senhas não conferem.</p>}
+          <div className="flex gap-2">
+            <Button type="submit" variant="primary" disabled={!next || next.length < 6 || next !== confirmPw || setPw.isPending}>
+              {st.passwordSet ? 'Trocar senha' : 'Definir senha e liberar acesso'}
+            </Button>
+            {changing && (
+              <Button type="button" variant="ghost" onClick={() => setChanging(false)}>
+                Cancelar
+              </Button>
+            )}
+          </div>
+        </form>
+      ) : (
+        <div className="space-y-3">
+          <Toggle checked={st.requireLocal} onChange={(v) => requireLocal.mutate(v)} label="Pedir senha também neste computador" />
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => setChanging(true)}>
+              <KeyRound className="size-4" /> Trocar senha
+            </Button>
+            <Button onClick={() => confirm('Encerrar o login de todos os outros aparelhos?') && revoke.mutate()}>Encerrar sessões dos outros aparelhos</Button>
+            {!st.local && st.authenticated && (
+              <Button variant="ghost" onClick={() => logout.mutate()}>
+                <LogOut className="size-4" /> Sair deste aparelho
+              </Button>
+            )}
+          </div>
+          {st.local && (
+            <details className="max-w-sm">
+              <summary className="cursor-pointer text-xs text-zinc-500">Remover a senha (desativa o acesso pela rede)</summary>
+              <div className="mt-2 flex gap-2">
+                <input type="password" placeholder="Senha atual" value={current} onChange={(e) => setCurrent(e.target.value)} className={inputClass} />
+                <Button variant="danger" disabled={!current || removePw.isPending} onClick={() => removePw.mutate()}>
+                  Remover
+                </Button>
+              </div>
+            </details>
+          )}
+        </div>
+      )}
+      {msg && <p className={msg.ok ? 'text-emerald-500' : 'text-red-500'}>{msg.text}</p>}
+
+      {st.passwordSet && (
+        <div className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+          <p className="mb-2 flex items-center gap-1.5 font-medium">
+            <Smartphone className="size-4 text-accent-500" /> Como abrir no celular
+          </p>
+          <ol className="list-decimal space-y-1 pl-5 text-zinc-500">
+            <li>
+              No computador, inicie com <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">pnpm dev:lan</code> (ou{' '}
+              <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">pnpm start:lan</code> para a versão otimizada, porta 3333).
+            </li>
+            <li>Conecte o celular no mesmo Wi-Fi e abra um destes endereços:</li>
+          </ol>
+          {urls.length ? (
+            <ul className="mt-2 space-y-1">
+              {urls.map((u) => (
+                <li key={u} className="flex items-center gap-2">
+                  <code className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">{u}</code>
+                  <button onClick={() => navigator.clipboard?.writeText(u)} className="rounded p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200" aria-label="Copiar endereço">
+                    <Copy className="size-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-xs text-zinc-500">Nenhuma rede encontrada neste computador.</p>
+          )}
+          <p className="mt-2 text-xs text-zinc-500">
+            Se não abrir, libere a porta no Firewall do Windows quando ele perguntar (rede privada). A conexão é HTTP: use só na rede de casa.
+          </p>
+        </div>
+      )}
     </div>
   );
 }

@@ -46,6 +46,10 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   });
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null);
+  if (res.status === 401 && (data as { code?: string } | null)?.code) {
+    // Acesso pela rede sem login: a tela de login assume (AuthGate)
+    window.dispatchEvent(new CustomEvent('flowdeck:auth', { detail: (data as { code: string }).code }));
+  }
   if (!res.ok) {
     const msg =
       (data as { message?: string } | null)?.message ??
@@ -136,7 +140,26 @@ export type AutomationWithRule = Automation & { rule: string };
 export type BackupFile = { name: string; size: number; createdAt: string };
 export type BackupSettings = { enabled: boolean; intervalHours: number; keep: number; includeSecrets: boolean };
 export type RestoreResult = { counts: Record<string, number>; restoredFiles: number; safetyBackup: string; exportedAt: string };
+export type AuthStatus = {
+  passwordSet: boolean;
+  requireLocal: boolean;
+  local: boolean;
+  authenticated: boolean;
+  allowed: boolean;
+  reason: 'login' | 'no-password' | null;
+  lanAddresses: string[];
+  apiHost: string;
+};
 export const api = {
+  auth: {
+    status: () => get<AuthStatus>('/auth/status'),
+    login: (password: string) => post<{ ok: true }>('/auth/login', { password }),
+    logout: () => post<{ ok: true }>('/auth/logout', {}),
+    setPassword: (next: string, current?: string) => put<{ ok: true }>('/auth/password', { next, current }),
+    removePassword: (current: string) => request<{ ok: true }>('DELETE', '/auth/password', { current }),
+    setRequireLocal: (requireLocal: boolean) => put<{ ok: true }>('/auth/require-local', { requireLocal }),
+    revoke: () => post<{ ok: true }>('/auth/revoke', {}),
+  },
   backups: {
     list: () => get<{ files: BackupFile[]; settings: BackupSettings; state: { lastRunAt?: string; lastFile?: string; reason?: string } | null }>('/backups'),
     run: () => post<{ name: string; size: number }>('/backups', {}),

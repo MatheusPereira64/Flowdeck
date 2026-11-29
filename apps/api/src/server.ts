@@ -3,10 +3,13 @@ import { startRoutineScheduler } from './agent/routines.js';
 import { buildApp } from './app.js';
 
 loadEnv();
-const host = process.env.API_HOST ?? '127.0.0.1';
+const args = new Set(process.argv.slice(2));
+// --lan: aceita conexões da rede de casa (celular, notebook); --serve-web: entrega o front buildado
+const host = args.has('--lan') ? '0.0.0.0' : (process.env.API_HOST ?? '127.0.0.1');
+if (args.has('--lan')) process.env.API_HOST = host;
 const port = Number(process.env.API_PORT ?? 3333);
 
-const app = await buildApp();
+const app = await buildApp({ serveWeb: args.has('--serve-web') || process.env.SERVE_WEB === '1' });
 let stopScheduler: (() => void) | null = null;
 
 const shutdown = async (signal: string) => {
@@ -20,6 +23,11 @@ process.on('SIGINT', () => void shutdown('SIGINT'));
 process.on('SIGTERM', () => void shutdown('SIGTERM'));
 
 await app.listen({ host, port });
+if (host === '0.0.0.0') {
+  const { networkInterfaces } = await import('node:os');
+  const ips = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i!.address);
+  app.log.info(`Flowdeck na rede: ${ips.map((ip) => `http://${ip}:${port}`).join('  ') || '(sem IP de rede)'} — defina a senha em Dados → Acesso pela rede`);
+}
 const stopRoutines = startRoutineScheduler(app.db, app.log);
 const stopBackups = startBackupScheduler(app.db, app.log);
 stopScheduler = () => {
