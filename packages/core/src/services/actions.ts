@@ -8,6 +8,7 @@ import { agentToolMap } from '../agent/tools.js';
 export const READ_ONLY_TOOLS = new Set([
   'global_search',
   'get_dashboard',
+  'list_automations',
   'read_attachment',
   'list_boards',
   'get_board',

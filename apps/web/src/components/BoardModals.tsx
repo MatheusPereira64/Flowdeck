@@ -186,6 +186,8 @@ function LabelManager({ board }: { board: BoardDetail }) {
 
 const ACTION_LABEL: Record<string, string> = {
   'board.created': 'criou o quadro',
+  'automation.created': 'criou uma automação',
+  'card.attachment_added': 'anexou um arquivo',
   'board.updated': 'editou o quadro',
   'column.created': 'criou uma coluna',
   'column.updated': 'editou uma coluna',
@@ -206,10 +208,11 @@ export function ActivityModal({ open, boardId, onClose }: { open: boolean; board
           <li key={a.id} className="flex gap-2">
             <span
               className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium ${
-                a.actor.startsWith('agent') ? 'bg-violet-500/15 text-violet-500' : 'bg-zinc-500/15 text-zinc-500'
+                a.actor.startsWith('automation:') ? 'bg-amber-500/15 text-amber-500' : a.actor.startsWith('agent') ? 'bg-violet-500/15 text-violet-500' : 'bg-zinc-500/15 text-zinc-500'
               }`}
+              title={a.actor}
             >
-              {a.actor === 'user' ? 'você' : a.actor}
+              {a.actor === 'user' ? 'você' : a.actor.startsWith('automation:') ? '⚡ automação' : a.actor}
             </span>
             <span className="flex-1">
               {ACTION_LABEL[a.action] ?? a.action}

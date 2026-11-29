@@ -20,6 +20,7 @@ const PRIORITY_COLOR: Record<string, string> = {
 function actorLabel(actor: string) {
   if (actor === 'user') return 'Você';
   if (actor === 'routine') return 'Rotinas';
+  if (actor.startsWith('automation:')) return 'Automações';
   return actor.replace(/^agent:/, 'Agente ');
 }
 

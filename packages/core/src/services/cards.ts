@@ -3,6 +3,7 @@ import type { Db } from '../db.js';
 import { DomainError, NotFoundError } from '../errors.js';
 import { evenPositions, positionAt } from '../position.js';
 import { attachments, boards, cardLabels, cards, columns, labels } from '../schema.js';
+import { dispatchCardEvents, type CardEvent } from './automations.js';
 import {
   cardQuerySchema,
   createCardSchema,
@@ -68,7 +69,7 @@ export async function getCard(db: Db, id: string) {
 
 export async function createCard(db: Db, columnId: string, input: CreateCardInput, actor: Actor = 'user') {
   const data = createCardSchema.parse(input);
-  return db.transaction(async (tx) => {
+  const created = await db.transaction(async (tx) => {
     const col = await getColumnOrThrow(tx, columnId);
     const position = await resolveCardPosition(tx, columnId, data.index);
     const [card] = await tx
@@ -99,11 +100,20 @@ export async function createCard(db: Db, columnId: string, input: CreateCardInpu
     });
     return { ...card!, labelIds: data.labelIds ?? [] };
   });
+  const base = { cardId: created.id, boardId: created.boardId };
+  await dispatchCardEvents(db, [
+    { type: 'card_created', ...base, columnId: created.columnId },
+    ...(created.completedAt ? [{ type: 'card_completed' as const, ...base }] : []),
+  ]);
+  return created;
 }
 
 export async function updateCard(db: Db, id: string, input: UpdateCardInput, actor: Actor = 'user') {
   const { labelIds, ...data } = updateCardSchema.parse(input);
-  return db.transaction(async (tx) => {
+  const events: CardEvent[] = [];
+  const result = await db.transaction(async (tx) => {
+    const [prev] = await tx.select({ checklist: cards.checklist }).from(cards).where(eq(cards.id, id));
+    const prevLabels = labelIds ? await labelIdsOf(tx, id) : [];
     if (data.coverAttachmentId) {
       const [att] = await tx.select().from(attachments).where(eq(attachments.id, data.coverAttachmentId));
       if (!att || att.cardId !== id || !/^image\//.test(att.mime)) throw new DomainError('A capa precisa ser uma imagem anexada a este card');
@@ -126,13 +136,19 @@ export async function updateCard(db: Db, id: string, input: UpdateCardInput, act
       action: 'card.updated',
       payload: { fields: [...Object.keys(data), ...(labelIds ? ['labelIds'] : [])] },
     });
+    for (const l of new Set(labelIds ?? [])) if (!prevLabels.includes(l)) events.push({ type: 'label_added', cardId: id, boardId: card.boardId, labelId: l });
+    const allDone = (list: { done: boolean }[] | undefined) => !!list?.length && list.every((i) => i.done);
+    if (data.checklist && allDone(data.checklist) && !allDone(prev?.checklist)) events.push({ type: 'checklist_completed', cardId: id, boardId: card.boardId });
     return { ...card, labelIds: labelIds ?? (await labelIdsOf(tx, id)) };
   });
+  await dispatchCardEvents(db, events);
+  return result;
 }
 
 export async function moveCard(db: Db, id: string, input: MoveCardInput, actor: Actor = 'user') {
   const { columnId, index } = moveCardSchema.parse(input);
-  return db.transaction(async (tx) => {
+  const events: CardEvent[] = [];
+  const result = await db.transaction(async (tx) => {
     const [card] = await tx.select().from(cards).where(eq(cards.id, id));
     if (!card) throw new NotFoundError('Card', id);
     const target = await getColumnOrThrow(tx, columnId);
@@ -154,9 +170,13 @@ export async function moveCard(db: Db, id: string, input: MoveCardInput, actor: 
       const payload = { title: card.title, from: card.columnId, to: columnId, toName: target.name };
       await logActivity(tx, { boardId: card.boardId, cardId: id, actor, action: crossBoard ? 'card.moved_out' : 'card.moved', payload });
       if (crossBoard) await logActivity(tx, { boardId: target.boardId, cardId: id, actor, action: 'card.moved_in', payload });
+      events.push({ type: 'card_moved', cardId: id, boardId: target.boardId, columnId });
     }
+    if (target.isDone && !card.completedAt) events.push({ type: 'card_completed', cardId: id, boardId: target.boardId });
     return { ...updated!, labelIds: await labelIdsOf(tx, id) };
   });
+  await dispatchCardEvents(db, events);
+  return result;
 }
 
 /**

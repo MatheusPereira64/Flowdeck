@@ -1045,6 +1045,7 @@ function activityText(a: Activity) {
 }
 
 function authorLabel(author: string) {
+  if (author.startsWith('automation:')) return `⚡ Automação “${author.slice(11)}”`;
   return author === 'user' ? 'Você' : author.replace(/^agent:/, '');
 }
 
@@ -1177,12 +1178,13 @@ function CommentsPanel({ card }: { card: Card }) {
 
 function Avatar({ author }: { author: string }) {
   const agent = author.startsWith('agent');
+  const auto = author.startsWith('automation:');
   return (
     <span
-      className={`grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold ${agent ? 'bg-violet-500/20 text-violet-500' : 'bg-accent-500 text-white'}`}
+      className={`grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold ${auto ? 'bg-amber-500/20 text-amber-500' : agent ? 'bg-violet-500/20 text-violet-500' : 'bg-accent-500 text-white'}`}
       title={authorLabel(author)}
     >
-      {agent ? '🤖' : 'EU'}
+      {auto ? '⚡' : agent ? '🤖' : 'EU'}
     </span>
   );
 }

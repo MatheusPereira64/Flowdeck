@@ -119,6 +119,44 @@ export const cardLabels = pgTable(
   (t) => [primaryKey({ columns: [t.cardId, t.labelId] })],
 );
 
+export type AutomationTrigger =
+  | { type: 'card_moved'; columnId: string }
+  | { type: 'card_created'; columnId?: string | null }
+  | { type: 'card_completed' }
+  | { type: 'label_added'; labelId: string }
+  | { type: 'checklist_completed' };
+export type AutomationAction =
+  | { type: 'check_checklist' }
+  | { type: 'uncheck_checklist' }
+  | { type: 'complete' }
+  | { type: 'move_to_column'; columnId: string }
+  | { type: 'add_label'; labelId: string }
+  | { type: 'remove_label'; labelId: string }
+  | { type: 'set_priority'; priority: 'none' | 'low' | 'medium' | 'high' | 'urgent' }
+  | { type: 'set_due'; days: number }
+  | { type: 'clear_due' }
+  | { type: 'add_comment'; text: string };
+
+/** Regras "quando → então" de um quadro. */
+export const automations = pgTable(
+  'automations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    enabled: boolean('enabled').notNull().default(true),
+    trigger: jsonb('trigger').$type<AutomationTrigger>().notNull(),
+    actions: jsonb('actions').$type<AutomationAction[]>().notNull(),
+    runCount: integer('run_count').notNull().default(0),
+    lastRunAt: timestamp('last_run_at', { withTimezone: true }),
+    lastError: text('last_error'),
+    ...timestamps,
+  },
+  (t) => [index('automations_board_idx').on(t.boardId)],
+);
+
 /** Anexos de cards e documentos. O arquivo fica no disco (data/attachments/<id>). */
 export const attachments = pgTable(
   'attachments',

@@ -44,7 +44,7 @@ Objetivo: o Flowdeck lembrar e repetir as coisas por você.
 | Item | Descrição |
 | --- | --- |
 | Painel ✅ | Concluídos x criados por semana, tempo médio por coluna (gargalo), cards parados, por prioridade/coluna, progresso das árvores, ações suas x dos agentes; "Analisar com IA" e ferramenta `get_dashboard`. |
-| Automações | Regras "quando → então" (ex.: ao mover para Concluído, marcar o checklist). |
+| Automações ✅ | Regras "quando → então" por quadro (⚡ no topo do quadro): gatilhos card movido/criado/concluído, etiqueta adicionada, checklist completo; ações marcar checklist, concluir, mover, etiquetas, prioridade, prazo, comentar. Sugestões prontas, encadeamento limitado a 3 níveis e ferramentas para os agentes. |
 | Dependências e subtarefas | "Bloqueado por", itens de checklist virando cards. |
 | Linha do tempo (Gantt) | Projetos com início e prazo numa linha do tempo. |
 

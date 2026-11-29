@@ -1,6 +1,7 @@
 import type { Card, Column, Priority } from '@kanban/core/types';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarDays, History, KanbanSquare, List, Search, Settings2 } from 'lucide-react';
+import { CalendarDays, History, KanbanSquare, List, Search, Settings2, Zap } from 'lucide-react';
+import { AutomationsModal } from '../components/AutomationsModal';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ActivityModal, BoardSettingsModal } from '../components/BoardModals';
@@ -55,6 +56,7 @@ export function BoardPage() {
   const [editingColumn, setEditingColumn] = useState<Column | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
+  const [automationsOpen, setAutomationsOpen] = useState(false);
   const [filterText, setFilterText] = useState('');
   const [filterPriority, setFilterPriority] = useState<Priority | ''>('');
 
@@ -92,6 +94,9 @@ export function BoardPage() {
                 </option>
               ))}
             </select>
+            <Button variant="ghost" onClick={() => setAutomationsOpen(true)} title="Automações">
+              <Zap className="size-4" />
+            </Button>
             <Button variant="ghost" onClick={() => setActivityOpen(true)} title="Histórico">
               <History className="size-4" />
             </Button>
@@ -140,6 +145,7 @@ export function BoardPage() {
       <ColumnSettingsModal column={editingColumn} boardId={b.id} onClose={() => setEditingColumn(null)} />
       <BoardSettingsModal open={settingsOpen} board={b} onClose={() => setSettingsOpen(false)} onDeleted={() => navigate('/boards')} />
       <ActivityModal open={activityOpen} boardId={b.id} onClose={() => setActivityOpen(false)} />
+      <AutomationsModal open={automationsOpen} board={b} onClose={() => setAutomationsOpen(false)} />
     </div>
   );
 }

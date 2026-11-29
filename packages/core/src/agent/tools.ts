@@ -6,6 +6,7 @@ import { createCard, deleteCard, duplicateCard, getCard, moveCard, searchCards, 
 import { addComment, listComments } from '../services/comments.js';
 import { listAttachments, readAttachmentForAgent } from '../services/attachments.js';
 import { getDashboard } from '../services/dashboard.js';
+import { createAutomation, deleteAutomation, describeAutomation, listAutomations, updateAutomation } from '../services/automations.js';
 import { createColumn } from '../services/columns.js';
 import { completeCard, getMyDay } from '../services/today.js';
 import { searchEverything } from '../services/search.js';
@@ -375,6 +376,90 @@ export const agentTools: AgentTool[] = [
       getDashboard(db, { boardId: board ? await resolveBoardId(db, board) : null, weeks, staleDays }),
   }),
   tool({
+    name: 'list_automations',
+    description: 'Lista as automações (regras "quando → então") de um quadro, com descrição legível, se estão ativas e quantas vezes rodaram.',
+    shape: { board: z.string() },
+    run: async ({ board }, { db }) => {
+      const rows = await listAutomations(db, await resolveBoardId(db, board));
+      return Promise.all(
+        rows.map(async (r) => ({ id: r.id, name: r.name, enabled: r.enabled, runCount: r.runCount, lastError: r.lastError, rule: await describeAutomation(db, r.trigger, r.actions) })),
+      );
+    },
+  }),
+  tool({
+    name: 'create_automation',
+    description:
+      'Cria uma automação num quadro. Gatilhos (trigger.type): card_moved (column), card_created (column opcional), card_completed, label_added (label), checklist_completed. ' +
+      'Ações (actions[].type): check_checklist, uncheck_checklist, complete, move_to_column (column), add_label (label), remove_label (label), set_priority (priority), set_due (days a partir de hoje), clear_due, add_comment (text). ' +
+      'Colunas e etiquetas podem ser nome ou id. Ex.: ao mover para "Concluído" → check_checklist.',
+    shape: {
+      board: z.string(),
+      name: z.string().optional(),
+      trigger: z.object({ type: z.enum(['card_moved', 'card_created', 'card_completed', 'label_added', 'checklist_completed']), column: z.string().optional(), label: z.string().optional() }),
+      actions: z
+        .array(
+          z.object({
+            type: z.enum(['check_checklist', 'uncheck_checklist', 'complete', 'move_to_column', 'add_label', 'remove_label', 'set_priority', 'set_due', 'clear_due', 'add_comment']),
+            column: z.string().optional(),
+            label: z.string().optional(),
+            priority: z.enum(['none', 'low', 'medium', 'high', 'urgent']).optional(),
+            days: z.number().int().min(0).max(365).optional(),
+            text: z.string().optional(),
+          }),
+        )
+        .min(1),
+    },
+    run: async ({ board, name, trigger, actions }, { db, actor }) => {
+      const detail = await getBoardDetail(db, await resolveBoardId(db, board));
+      const colId = (ref?: string) => {
+        if (!ref) throw new Error('Informe a coluna');
+        const c = detail.columns.find((x) => x.id === ref || norm(x.name) === norm(ref));
+        if (!c) throw new Error(`Coluna "${ref}" não existe. Colunas: ${detail.columns.map((x) => x.name).join(', ')}`);
+        return c.id;
+      };
+      const labelId = (ref?: string) => {
+        if (!ref) throw new Error('Informe a etiqueta');
+        const l = detail.labels.find((x) => x.id === ref || norm(x.name) === norm(ref));
+        if (!l) throw new Error(`Etiqueta "${ref}" não existe. Etiquetas: ${detail.labels.map((x) => x.name || x.color).join(', ') || '(nenhuma)'}`);
+        return l.id;
+      };
+      const t =
+        trigger.type === 'card_moved'
+          ? { type: trigger.type, columnId: colId(trigger.column) }
+          : trigger.type === 'card_created'
+            ? { type: trigger.type, columnId: trigger.column ? colId(trigger.column) : null }
+            : trigger.type === 'label_added'
+              ? { type: trigger.type, labelId: labelId(trigger.label) }
+              : { type: trigger.type };
+      const acts = actions.map((a) => {
+        if (a.type === 'move_to_column') return { type: a.type, columnId: colId(a.column) };
+        if (a.type === 'add_label' || a.type === 'remove_label') return { type: a.type, labelId: labelId(a.label) };
+        if (a.type === 'set_priority') return { type: a.type, priority: a.priority ?? 'medium' };
+        if (a.type === 'set_due') return { type: a.type, days: a.days ?? 1 };
+        if (a.type === 'add_comment') return { type: a.type, text: a.text ?? '' };
+        return { type: a.type };
+      });
+      const row = await createAutomation(db, detail.id, { name, trigger: t as never, actions: acts as never }, actor);
+      return { id: row.id, name: row.name, rule: await describeAutomation(db, row.trigger, row.actions) };
+    },
+  }),
+  tool({
+    name: 'update_automation',
+    description: 'Ativa/desativa ou renomeia uma automação (id em list_automations).',
+    shape: { automationId: z.string(), enabled: z.boolean().optional(), name: z.string().optional() },
+    run: ({ automationId, enabled, name }, { db }) => updateAutomation(db, automationId, { enabled, name }),
+  }),
+  tool({
+    name: 'delete_automation',
+    description: 'Exclui uma automação.',
+    destructive: true,
+    shape: { automationId: z.string() },
+    run: async ({ automationId }, { db }) => {
+      await deleteAutomation(db, automationId);
+      return { deleted: true };
+    },
+  }),
+  tool({
     name: 'list_plan_trees',
     description: 'Lista as árvores de planos/caminhos com progresso.',
     shape: {},
@@ -575,6 +660,10 @@ export const TOOL_META: Record<string, { label: string; group: 'Quadros' | 'Card
   create_column: { label: 'Criar coluna', group: 'Quadros' },
   create_label: { label: 'Criar etiqueta', group: 'Quadros' },
   get_dashboard: { label: 'Ver métricas do painel', group: 'Quadros' },
+  list_automations: { label: 'Ver automações', group: 'Quadros' },
+  create_automation: { label: 'Criar automações', group: 'Quadros' },
+  update_automation: { label: 'Ativar/desativar automações', group: 'Quadros' },
+  delete_automation: { label: 'Excluir automações', group: 'Quadros', destructive: true },
   recent_activity: { label: 'Ver histórico', group: 'Quadros' },
   create_card: { label: 'Criar card', group: 'Cards' },
   update_card: { label: 'Editar card', group: 'Cards' },

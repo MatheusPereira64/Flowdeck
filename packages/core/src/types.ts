@@ -20,6 +20,8 @@ export type DrawingSummary = Omit<Drawing, 'scene'>;
 export type PlanTree = Jsonify<InferSelectModel<typeof s.planTrees>>;
 export type PlanTreeSummary = Omit<PlanTree, 'nodes' | 'edges'> & { nodeCount: number; doneCount: number };
 export type Attachment = Jsonify<InferSelectModel<typeof s.attachments>>;
+export type Automation = Jsonify<InferSelectModel<typeof s.automations>>;
+export type { AutomationAction, AutomationTrigger } from './schema.js';
 export type CardComment = Jsonify<InferSelectModel<typeof s.cardComments>>;
 export type Document = Jsonify<InferSelectModel<typeof s.documents>>;
 export type DocumentSummary = Omit<Document, 'content'> & { excerpt: string };

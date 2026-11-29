@@ -1,6 +1,9 @@
 import type {
   Activity,
   Attachment,
+  Automation,
+  AutomationAction,
+  AutomationTrigger,
   Dashboard,
   Agent,
   AgentRoutine,
@@ -128,7 +131,14 @@ export type CardPatch = Partial<
   Pick<Card, 'title' | 'description' | 'priority' | 'color' | 'startDate' | 'dueDate' | 'checklist' | 'labelIds' | 'archived' | 'recurrence' | 'coverAttachmentId'>
 >;
 
+export type AutomationWithRule = Automation & { rule: string };
 export const api = {
+  automations: {
+    list: (boardId: string) => get<AutomationWithRule[]>(`/boards/${boardId}/automations`),
+    create: (boardId: string, a: { name?: string; trigger: AutomationTrigger; actions: AutomationAction[] }) => post<AutomationWithRule>(`/boards/${boardId}/automations`, a),
+    update: (id: string, a: Partial<{ name: string; enabled: boolean; trigger: AutomationTrigger; actions: AutomationAction[] }>) => patch<AutomationWithRule>(`/automations/${id}`, a),
+    remove: (id: string) => del(`/automations/${id}`),
+  },
   dashboard: (q: { boardId?: string; weeks?: number; staleDays?: number } = {}) =>
     get<Dashboard>(`/dashboard?${new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)]))}`),
   attachments: {

@@ -23,5 +23,6 @@ export * from './services/actions.js';
 export * from './services/search.js';
 export * from './services/attachments.js';
 export * from './services/dashboard.js';
+export * from './services/automations.js';
 export * from './agent/tools.js';
 export type * from './types.js';

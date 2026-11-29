@@ -178,7 +178,11 @@ export async function getDashboard(db: Db, opts: DashboardOptions = {}) {
   // Quem fez o quê nos últimos 30 dias
   const monthAgo = now.getTime() - 30 * DAY;
   const actorCount = new Map<string, number>();
-  for (const a of acts) if (new Date(a.createdAt).getTime() >= monthAgo) actorCount.set(a.actor, (actorCount.get(a.actor) ?? 0) + 1);
+  for (const a of acts) {
+    if (new Date(a.createdAt).getTime() < monthAgo) continue;
+    const who = a.actor.startsWith('automation:') ? 'automation:*' : a.actor;
+    actorCount.set(who, (actorCount.get(who) ?? 0) + 1);
+  }
   const actors = [...actorCount.entries()].map(([actor, count]) => ({ actor, count })).sort((a, b) => b.count - a.count);
 
   const in7 = now.getTime() + 7 * DAY;
