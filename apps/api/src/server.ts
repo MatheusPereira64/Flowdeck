@@ -1,4 +1,4 @@
-import { closeDb, loadEnv, startBackupScheduler, sweepOrphanAttachments } from '@kanban/core';
+import { closeDb, getDb, loadEnv, runMigrations, startBackupScheduler, sweepOrphanAttachments } from '@kanban/core';
 import { startRoutineScheduler } from './agent/routines.js';
 import { buildApp } from './app.js';
 
@@ -8,6 +8,16 @@ const args = new Set(process.argv.slice(2));
 const host = args.has('--lan') ? '0.0.0.0' : (process.env.API_HOST ?? '127.0.0.1');
 if (args.has('--lan')) process.env.API_HOST = host;
 const port = Number(process.env.API_PORT ?? 3333);
+
+// Atualizou o código e esqueceu do "pnpm db:migrate"? A API aplica as migrations pendentes ao iniciar.
+if (process.env.AUTO_MIGRATE !== 'false') {
+  try {
+    await runMigrations(getDb());
+  } catch (err) {
+    console.error('✖ Não foi possível atualizar o banco (migrations). O Postgres está rodando? (docker compose up -d)\n', err);
+    process.exit(1);
+  }
+}
 
 const app = await buildApp({ serveWeb: args.has('--serve-web') || process.env.SERVE_WEB === '1' });
 let stopScheduler: (() => void) | null = null;

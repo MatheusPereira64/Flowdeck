@@ -162,7 +162,7 @@ Abra **http://localhost:5173** — o tutorial de boas-vindas guia o resto.
 | `pnpm test:e2e` | testes de ponta a ponta no navegador (Playwright; rode antes `pnpm --filter @kanban/web build`) |
 | `pnpm dev:lan` / `pnpm start:lan` | igual a `dev`/`start`, mas aceitando acesso de outros aparelhos da rede |
 
-Para atualizar: `git pull`, `pnpm install`, `pnpm db:migrate` e reinicie o `pnpm dev`.
+Para atualizar: `git pull`, `pnpm install` e reinicie o `pnpm dev` — a API aplica sozinha as migrations pendentes do banco ao iniciar (`AUTO_MIGRATE=false` desliga).
 
 ### Usar no celular (rede de casa)
 
