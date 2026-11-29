@@ -20,7 +20,7 @@ import {
   Sun,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
@@ -88,57 +88,54 @@ export function Layout() {
       <RemindersProvider>
       <CommandPaletteProvider>
       <div className="flex h-full">
-        {/* Trilho de ícones (tablet e desktop) */}
-        <nav className="hidden w-16 shrink-0 flex-col items-center gap-1 border-r border-zinc-200 bg-zinc-100 py-3 md:flex dark:border-zinc-800 dark:bg-zinc-950" aria-label="Principal">
-          <NavLink to="/boards" className="mb-3" title="Flowdeck">
-            <LogoMark size={34} />
+        {/* Trilho de ícones (tablet e desktop). Em telas baixas vira só ícones e a lista rola. */}
+        <nav className="hidden h-full w-16 shrink-0 flex-col items-center border-r border-zinc-200 bg-zinc-100 md:flex dark:border-zinc-800 dark:bg-zinc-950" aria-label="Principal">
+          <NavLink to="/boards" className="shrink-0 pt-3 pb-2 short:pt-2 short:pb-1" title="Flowdeck">
+            <LogoMark size={34} className="short:size-7" />
           </NavLink>
-          <RailSearch />
-          {RAIL.map(({ to, label, icon: Icon, match }) => {
-            const active = match.some((m) => pathname.startsWith(m));
-            return (
-              <NavLink
-                key={to}
-                to={to}
-                className={`flex w-14 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[10px] font-medium transition-colors ${
-                  active ? 'bg-accent-500/15 text-accent-500' : 'text-zinc-500 hover:bg-zinc-200 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-200'
-                }`}
+          <RailScroll>
+            <RailSearch />
+            {RAIL.map(({ to, label, icon: Icon, match }) => {
+              const active = match.some((m) => pathname.startsWith(m));
+              return (
+                <NavLink
+                  key={to}
+                  to={to}
+                  title={label}
+                  aria-label={label}
+                  data-active={active || undefined}
+                  className={`${railItem} ${active ? railActive : railIdle}`}
+                >
+                  <Icon className="size-5 shrink-0" />
+                  <span className="short:hidden">{label}</span>
+                </NavLink>
+              );
+            })}
+          </RailScroll>
+          <div className="flex shrink-0 flex-col items-center gap-1 border-t border-zinc-200 pt-1.5 pb-2 dark:border-zinc-800">
+            <NavLink to="/data" title="Dados, backup e acesso" aria-label="Dados" className={({ isActive }) => `${railItem} ${isActive ? railActive : railIdle}`}>
+              <DatabaseBackup className="size-5 shrink-0" />
+              <span className="short:hidden">Dados</span>
+            </NavLink>
+            <NavLink to="/settings" title="Aparência" aria-label="Aparência" className={({ isActive }) => `${railItem} ${isActive ? railActive : railIdle}`}>
+              <Palette className="size-5 shrink-0" />
+              <span className="short:hidden">Aparência</span>
+            </NavLink>
+            {/* Ações pequenas lado a lado para economizar altura */}
+            <div className="flex w-14 items-center justify-between">
+              <button onClick={togglePanel} className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800" title="Mostrar/ocultar painel" aria-label="Mostrar/ocultar painel">
+                <PanelLeft className="size-4" />
+              </button>
+              <button
+                onClick={() => set({ mode: theme === 'dark' ? 'light' : 'dark' })}
+                className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800"
+                title="Alternar tema"
+                aria-label="Alternar tema"
               >
-                <Icon className="size-5" />
-                {label}
-              </NavLink>
-            );
-          })}
-          <div className="mt-auto flex flex-col items-center gap-1">
-            <button onClick={togglePanel} className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800" title="Mostrar/ocultar painel">
-              <PanelLeft className="size-4" />
-            </button>
-            <NavLink
-              to="/data"
-              title="Dados, backup e acesso"
-              className={({ isActive }) =>
-                `flex w-14 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[10px] font-medium ${isActive ? 'bg-accent-500/15 text-accent-500' : 'text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800'}`
-              }
-            >
-              <DatabaseBackup className="size-5" /> Dados
-            </NavLink>
-            <NavLink
-              to="/settings"
-              title="Aparência"
-              className={({ isActive }) =>
-                `flex w-14 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[10px] font-medium ${isActive ? 'bg-accent-500/15 text-accent-500' : 'text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800'}`
-              }
-            >
-              <Palette className="size-5" /> Aparência
-            </NavLink>
-            <button
-              onClick={() => set({ mode: theme === 'dark' ? 'light' : 'dark' })}
-              className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800"
-              title="Alternar tema"
-            >
-              {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
-            </button>
-            <span title={health.data ? 'API online' : 'API offline'} className={`mt-1 size-2 rounded-full ${health.data ? 'bg-emerald-500' : 'bg-red-500'}`} />
+                {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
+              </button>
+            </div>
+            <span title={health.data ? 'API online' : 'API offline'} className={`size-2 rounded-full ${health.data ? 'bg-emerald-500' : 'bg-red-500'}`} />
           </div>
         </nav>
 
@@ -149,7 +146,8 @@ export function Layout() {
         {!wide && drawerOpen && (
           <div className="fixed inset-0 z-50 flex" role="dialog" aria-modal="true">
             <div className="absolute inset-0 bg-black/50" onClick={() => setDrawerOpen(false)} />
-            <div className="relative flex h-full w-[min(20rem,88vw)] flex-col bg-white shadow-2xl dark:bg-zinc-900">
+            {/* Em telas baixas a gaveta inteira rola (atalhos + painel), em vez de espremer o painel */}
+            <div className="relative flex h-full w-[min(20rem,88vw)] flex-col overflow-y-auto overscroll-contain bg-white shadow-2xl short:block dark:bg-zinc-900">
               <MobileLinks theme={theme} onToggleTheme={() => set({ mode: theme === 'dark' ? 'light' : 'dark' })} />
               <SidePanel onCollapse={() => setDrawerOpen(false)} drawer />
             </div>
@@ -185,8 +183,8 @@ export function Layout() {
 /** Atalhos de navegação dentro da gaveta (no celular não há trilho). */
 function MobileLinks({ theme, onToggleTheme }: { theme: string; onToggleTheme: () => void }) {
   return (
-    <div className="border-b border-zinc-200 p-3 md:hidden dark:border-zinc-800">
-      <div className="mb-2 flex items-center justify-between">
+    <div className="shrink-0 border-b border-zinc-200 p-3 md:hidden short:p-2 dark:border-zinc-800">
+      <div className="mb-2 flex items-center justify-between short:mb-1">
         <span className="flex items-center gap-2 font-semibold">
           <LogoMark size={26} /> Flowdeck
         </span>
@@ -194,16 +192,18 @@ function MobileLinks({ theme, onToggleTheme }: { theme: string; onToggleTheme: (
           {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
         </button>
       </div>
-      <div className="grid grid-cols-4 gap-1">
-        {[...RAIL, { to: '/data', label: 'Dados e backup', icon: DatabaseBackup, match: ['/data'] }, { to: '/settings', label: 'Aparência', icon: Palette, match: ['/settings'] }].map(({ to, label, icon: Icon }) => (
+      <div className="grid grid-cols-4 gap-1 short:grid-cols-5 short:gap-0.5 tiny:grid-cols-6">
+        {[...RAIL, { to: '/data', label: 'Dados', icon: DatabaseBackup, match: ['/data'] }, { to: '/settings', label: 'Aparência', icon: Palette, match: ['/settings'] }].map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
             className={({ isActive }) =>
-              `flex flex-col items-center gap-0.5 rounded-lg py-2 text-[10px] font-medium ${isActive ? 'bg-accent-500/15 text-accent-500' : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`
+              `flex flex-col items-center gap-0.5 rounded-lg py-2 text-[10px] leading-tight font-medium short:py-1.5 ${isActive ? 'bg-accent-500/15 text-accent-500' : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`
             }
+            title={label}
           >
-            <Icon className="size-5" /> {label}
+            <Icon className="size-5 shrink-0" />
+            <span className="max-w-full truncate px-0.5 tiny:hidden">{label}</span>
           </NavLink>
         ))}
       </div>
@@ -261,7 +261,7 @@ function SidePanel({ onCollapse, drawer }: { onCollapse: () => void; drawer?: bo
   ];
 
   return (
-    <aside className={`flex min-h-0 flex-col bg-white dark:bg-zinc-900/40 ${drawer ? 'flex-1' : 'w-64 shrink-0 border-r border-zinc-200 dark:border-zinc-800'}`}>
+    <aside className={`flex min-h-0 flex-col bg-white dark:bg-zinc-900/40 ${drawer ? 'flex-1 short:min-h-[26rem]' : 'w-64 shrink-0 border-r border-zinc-200 dark:border-zinc-800'}`}>
       <div className="flex items-center justify-between px-3 pt-3 pb-2">
         <span className="text-base font-semibold">Início</span>
         <div className="flex items-center gap-1">
@@ -365,15 +365,49 @@ function relTime(iso: string) {
   return rtf.format(Math.round(diff / 86400), 'day');
 }
 
+const railItem =
+  'flex w-14 shrink-0 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[10px] leading-tight font-medium transition-colors short:py-2 tiny:py-1.5';
+const railActive = 'bg-accent-500/15 text-accent-500';
+const railIdle = 'text-zinc-500 hover:bg-zinc-200 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-200';
+
+/** Lista do trilho: rola quando não cabe, esmaece a borda com itens escondidos e mantém o item ativo visível. */
+function RailScroll({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
+  const [fade, setFade] = useState({ top: false, bottom: false });
+  const update = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    setFade({ top: el.scrollTop > 2, bottom: el.scrollTop + el.clientHeight < el.scrollHeight - 2 });
+  }, []);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [update]);
+  useEffect(() => {
+    ref.current?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest' });
+  }, [pathname]);
+  return (
+    <div
+      ref={ref}
+      onScroll={update}
+      className={`scrollbar-none flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto overscroll-contain py-1 short:gap-0.5 ${fade.top ? 'scroll-fade-top' : ''} ${fade.bottom ? 'scroll-fade-bottom' : ''}`}
+    >
+      {children}
+    </div>
+  );
+}
+
 function RailSearch() {
   const palette = useCommandPalette();
   return (
-    <button
-      onClick={palette.open}
-      title={`Buscar (${shortcutLabel})`}
-      className="mb-1 flex w-14 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[10px] font-medium text-zinc-500 hover:bg-zinc-200 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-    >
-      <Search className="size-5" /> Buscar
+    <button onClick={palette.open} title={`Buscar (${shortcutLabel})`} aria-label="Buscar" className={`${railItem} ${railIdle}`}>
+      <Search className="size-5 shrink-0" />
+      <span className="short:hidden">Buscar</span>
     </button>
   );
 }
