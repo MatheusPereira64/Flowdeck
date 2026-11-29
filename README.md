@@ -52,6 +52,7 @@ Fale ou escreva o que está pensando e o agente cria cards, organiza prazos, mon
 | 🌳 **Árvores de planos** | Objetivos → etapas com status, notas, layout automático e vínculo com cards. |
 | ✏️ **Desenhos** | Quadro branco com Excalidraw, salvo automaticamente — e o agente também desenha (fluxogramas, mapas mentais, formas). |
 | 🔌 **MCP** | 31 ferramentas para Claude Desktop, Claude Code e outros clientes MCP. |
+| 🔒 **Dependências e subtarefas** | "Bloqueado por" entre cards e itens de checklist que viram cards vinculados. |
 | ⚡ **Automações** | Regras "quando → então" por quadro: ao mover para Concluído, marcar o checklist; ao adicionar "Urgente", subir a prioridade... |
 | 📊 **Painel** | Ritmo semanal, gargalos por coluna, cards parados e progresso dos planos — com análise pela IA. |
 | 📎 **Anexos** | Arraste, cole um print ou envie arquivos para cards e documentos. Imagem vira capa do card; o agente lê PDFs, textos e imagens. |
@@ -189,7 +190,7 @@ Em **Agentes → Agentes externos (MCP)** o app gera a configuração com o cami
 Claude Code: `claude mcp add flowdeck -- node "<caminho>/apps/mcp/dist/index.js"`
 
 <details>
-<summary><b>Ferramentas disponíveis (39)</b></summary>
+<summary><b>Ferramentas disponíveis (42)</b></summary>
 
 | Quadros | Cards | Árvores | Desenhos | Documentos |
 | --- | --- | --- | --- | --- |
@@ -204,7 +205,8 @@ Claude Code: `claude mcp add flowdeck -- node "<caminho>/apps/mcp/dist/index.js"
 | | `search_cards`, `upcoming_deadlines` | | | |
 | | `delete_card` (destrutiva) | | | |
 | `global_search` | `read_attachment` (texto, PDF, imagem) | | | |
-| `get_dashboard` | | | | |
+| `get_dashboard` | `add_dependency`, `remove_dependency` | | | |
+| | `checklist_item_to_card` | | | |
 | `list_automations`, `create_automation` | | | | |
 | `update_automation`, `delete_automation` | | | | |
 

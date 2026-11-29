@@ -60,6 +60,8 @@ export const checklistItemSchema = z.object({
   id: z.string().min(1).max(64),
   text: z.string().max(500),
   done: z.boolean(),
+  /** Item convertido em card (subtarefa) */
+  cardId: z.uuid().nullable().optional(),
 });
 
 export const recurrenceSchema = z

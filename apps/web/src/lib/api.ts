@@ -2,6 +2,7 @@ import type {
   Activity,
   Attachment,
   Automation,
+  CardRelations,
   AutomationAction,
   AutomationTrigger,
   Dashboard,
@@ -133,6 +134,12 @@ export type CardPatch = Partial<
 
 export type AutomationWithRule = Automation & { rule: string };
 export const api = {
+  relations: {
+    get: (cardId: string) => get<CardRelations>(`/cards/${cardId}/relations`),
+    addBlocker: (cardId: string, blockedById: string) => post<CardRelations>(`/cards/${cardId}/dependencies`, { blockedById }),
+    removeBlocker: (cardId: string, blockedById: string) => request<CardRelations>('DELETE', `/cards/${cardId}/dependencies/${blockedById}`),
+    convertItem: (cardId: string, itemId: string, columnId?: string) => post<Card>(`/cards/${cardId}/checklist/${encodeURIComponent(itemId)}/convert`, { columnId }),
+  },
   automations: {
     list: (boardId: string) => get<AutomationWithRule[]>(`/boards/${boardId}/automations`),
     create: (boardId: string, a: { name?: string; trigger: AutomationTrigger; actions: AutomationAction[] }) => post<AutomationWithRule>(`/boards/${boardId}/automations`, a),

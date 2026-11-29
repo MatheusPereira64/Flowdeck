@@ -22,6 +22,8 @@ export type PlanTreeSummary = Omit<PlanTree, 'nodes' | 'edges'> & { nodeCount: n
 export type Attachment = Jsonify<InferSelectModel<typeof s.attachments>>;
 export type Automation = Jsonify<InferSelectModel<typeof s.automations>>;
 export type { AutomationAction, AutomationTrigger } from './schema.js';
+export type { CardRef } from './services/dependencies.js';
+export type CardRelations = Awaited<ReturnType<typeof import('./services/dependencies.js').getCardRelations>>;
 export type CardComment = Jsonify<InferSelectModel<typeof s.cardComments>>;
 export type Document = Jsonify<InferSelectModel<typeof s.documents>>;
 export type DocumentSummary = Omit<Document, 'content'> & { excerpt: string };
@@ -37,7 +39,7 @@ export type Activity = Jsonify<InferSelectModel<typeof s.activity>>;
 
 export type BoardDetail = Board & {
   labels: Label[];
-  columns: (Column & { cards: (Card & { attachmentCount: number; commentCount: number })[] })[];
+  columns: (Column & { cards: (Card & { attachmentCount: number; commentCount: number; blockedBy: number })[] })[];
 };
 export type CardSearchResult = Omit<Card, 'labelIds'> & { columnName: string; boardName: string; boardColor: string };
 export type { Dashboard } from './services/dashboard.js';

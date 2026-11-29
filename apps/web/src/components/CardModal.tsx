@@ -23,10 +23,13 @@ import {
   Tag,
   Trash2,
   X,
+  Lock,
+  SquareArrowOutUpRight,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, attachmentUrl, isImageMime, type CardPatch } from '../lib/api';
 import { AttachmentsSection, FileDropZone, filesFromClipboard, useAttachments } from './Attachments';
+import { BlockerPopover, RelationsSection, useOpenCard } from './CardRelations';
 import { DUE_CLASS, dueState, formatDue, fromLocalInput, PRIORITY_META, SWATCHES, toLocalInput, uid } from '../lib/format';
 import { renderMarkdown } from '../lib/markdown';
 import { Popover } from './Popover';
@@ -41,6 +44,8 @@ const ACTION_TEXT: Record<string, string> = {
   'card.moved_in': 'trouxe este card de outro quadro para',
   'card.moved_out': 'moveu este card para outro quadro',
   'card.commented': 'comentou',
+  'card.blocked': 'marcou um bloqueio em',
+  'card.unblocked': 'removeu um bloqueio de',
   'card.attachment_added': 'anexou',
   'card.attachment_removed': 'removeu o anexo',
   'card.recurred': 'criou esta ocorrência (card recorrente)',
@@ -79,11 +84,14 @@ function CardBody({ card, board, onClose }: { card: Card; board: BoardDetail; on
     qc.invalidateQueries({ queryKey: ['board', board.id] });
     qc.invalidateQueries({ queryKey: ['agenda'] });
     qc.invalidateQueries({ queryKey: ['card-activity', card.id] });
+    qc.invalidateQueries({ queryKey: ['relations'] });
   };
+  const openCard = useOpenCard();
+  const convert = useMutation({ mutationFn: (itemId: string) => api.relations.convertItem(card.id, itemId), onSuccess: refresh });
   const update = useMutation({ mutationFn: (patch: CardPatch) => api.cards.update(card.id, patch), onSuccess: refresh });
   const move = useMutation({ mutationFn: (columnId: string) => api.cards.move(card.id, columnId, 0), onSuccess: refresh });
 
-  const [pop, setPop] = useState<null | 'cover' | 'actions' | 'labels' | 'dates' | 'priority' | 'add' | 'repeat'>(null);
+  const [pop, setPop] = useState<null | 'cover' | 'actions' | 'labels' | 'dates' | 'priority' | 'add' | 'repeat' | 'blocker'>(null);
   const close = () => setPop(null);
   const [showChecklist, setShowChecklist] = useState(card.checklist.length > 0);
 
@@ -207,6 +215,8 @@ function CardBody({ card, board, onClose }: { card: Card; board: BoardDetail; on
 
       <div className="grid md:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-6 p-4 sm:p-6">
+          <RelationsSection part="parent" card={card} onChanged={refresh} />
+
           {/* Título */}
           <div className="flex items-start gap-3">
             <button
@@ -240,6 +250,7 @@ function CardBody({ card, board, onClose }: { card: Card; board: BoardDetail; on
                   />
                   <MenuItem icon={<Flag className="size-4" />} label="Prioridade" hint="Urgente, alta, média..." onClick={() => setPop('priority')} />
                   <MenuItem icon={<Repeat className="size-4" />} label="Repetir" hint="Todo dia, semana, mês..." onClick={() => setPop('repeat')} />
+                  <MenuItem icon={<Lock className="size-4" />} label="Bloqueio" hint="Depende de outro card" onClick={() => setPop('blocker')} />
                   <MenuItem icon={<Paperclip className="size-4" />} label="Anexo" hint="Imagens, PDFs e arquivos" onClick={pickFiles} />
                   <MenuItem icon={<ImageIcon className="size-4" />} label="Capa" hint="Cor ou imagem no topo do card" onClick={() => setPop('cover')} />
                 </div>
@@ -248,6 +259,7 @@ function CardBody({ card, board, onClose }: { card: Card; board: BoardDetail; on
               <DatesPopover open={pop === 'dates'} onClose={close} card={card} onSave={(patch) => update.mutate(patch)} />
               <PriorityPopover open={pop === 'priority'} onClose={close} value={card.priority} onChange={(priority) => update.mutate({ priority })} />
               <RepeatPopover open={pop === 'repeat'} onClose={close} card={card} onSave={(recurrence) => update.mutate({ recurrence })} />
+              <BlockerPopover open={pop === 'blocker'} onClose={close} card={card} onChanged={refresh} />
             </div>
             <button className={btn} onClick={() => setPop('dates')}>
               <Clock className="size-4" /> Datas
@@ -263,6 +275,9 @@ function CardBody({ card, board, onClose }: { card: Card; board: BoardDetail; on
             </button>
             <button className={btn} onClick={pickFiles}>
               <Paperclip className="size-4" /> Anexo
+            </button>
+            <button className={btn} onClick={() => setPop('blocker')}>
+              <Lock className="size-4" /> Bloqueio
             </button>
           </div>
 
@@ -315,12 +330,17 @@ function CardBody({ card, board, onClose }: { card: Card; board: BoardDetail; on
 
           <DescriptionEditor value={card.description} onSave={(description) => update.mutate({ description })} />
 
+          <RelationsSection part="lists" card={card} onChanged={refresh} />
+
           {(att.items.length > 0 || att.upload.isPending || att.error) && (
             <AttachmentsSection att={att} coverId={coverImg} onSetCover={(id) => update.mutate({ coverAttachmentId: id })} />
           )}
 
           {(showChecklist || card.checklist.length > 0) && (
             <ChecklistEditor
+              onConvert={(itemId) => convert.mutate(itemId)}
+              converting={convert.isPending ? convert.variables : null}
+              onOpenCard={(id) => openCard({ id, boardId: board.id })}
               items={card.checklist}
               onChange={(checklist) => update.mutate({ checklist })}
               onRemove={() => {
@@ -467,7 +487,21 @@ function DescriptionEditor({ value, onSave }: { value: string; onSave: (v: strin
   );
 }
 
-function ChecklistEditor({ items, onChange, onRemove }: { items: ChecklistItem[]; onChange: (items: ChecklistItem[]) => void; onRemove: () => void }) {
+function ChecklistEditor({
+  items,
+  onChange,
+  onRemove,
+  onConvert,
+  onOpenCard,
+  converting,
+}: {
+  items: ChecklistItem[];
+  onChange: (items: ChecklistItem[]) => void;
+  onRemove: () => void;
+  onConvert: (itemId: string) => void;
+  onOpenCard: (cardId: string) => void;
+  converting: string | null;
+}) {
   const [hideDone, setHideDone] = useState(false);
   const [adding, setAdding] = useState(items.length === 0);
   const [text, setText] = useState('');
@@ -533,6 +567,25 @@ function ChecklistEditor({ items, onChange, onRemove }: { items: ChecklistItem[]
             ) : (
               <button onClick={() => setEditingId(item.id)} className={`flex-1 text-left text-sm ${item.done ? 'text-zinc-400 line-through' : ''}`}>
                 {item.text}
+              </button>
+            )}
+            {item.cardId ? (
+              <button
+                onClick={() => onOpenCard(item.cardId!)}
+                className="flex shrink-0 items-center gap-1 rounded bg-accent-500/15 px-1.5 py-0.5 text-xs text-accent-500 hover:bg-accent-500/25"
+                title="Abrir a subtarefa"
+              >
+                <SquareArrowOutUpRight className="size-3" /> card
+              </button>
+            ) : (
+              <button
+                onClick={() => onConvert(item.id)}
+                disabled={converting === item.id}
+                className="shrink-0 rounded p-0.5 text-zinc-400 hover:text-accent-500 md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100"
+                title="Transformar em card (subtarefa)"
+                aria-label="Transformar em card"
+              >
+                <SquareArrowOutUpRight className="size-3.5" />
               </button>
             )}
             <button

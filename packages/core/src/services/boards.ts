@@ -3,6 +3,7 @@ import type { Db } from '../db.js';
 import { NotFoundError } from '../errors.js';
 import { attachments, boards, cardComments, cardLabels, cards, columns, labels } from '../schema.js';
 import { sql } from 'drizzle-orm';
+import { openBlockerCounts } from './dependencies.js';
 import { createBoardSchema, updateBoardSchema, type CreateBoardInput, type UpdateBoardInput } from '../validation.js';
 import { logActivity, type Actor } from './activity.js';
 
@@ -86,6 +87,7 @@ export async function getBoardDetail(db: Db, id: string) {
       ])
     : [[], []];
   const attMap = new Map(attCounts.map((r) => [r.id, r.n]));
+  const blockers = await openBlockerCounts(db, activeIds);
   const comMap = new Map(comCounts.map((r) => [r.id, r.n]));
   const labelsByCard = new Map<string, string[]>();
   for (const l of links) {
@@ -100,7 +102,7 @@ export async function getBoardDetail(db: Db, id: string) {
       ...col,
       cards: active
         .filter((c) => c.columnId === col.id)
-        .map((c) => ({ ...c, labelIds: labelsByCard.get(c.id) ?? [], attachmentCount: attMap.get(c.id) ?? 0, commentCount: comMap.get(c.id) ?? 0 })),
+        .map((c) => ({ ...c, labelIds: labelsByCard.get(c.id) ?? [], attachmentCount: attMap.get(c.id) ?? 0, commentCount: comMap.get(c.id) ?? 0, blockedBy: blockers.get(c.id) ?? 0 })),
     })),
   };
 }

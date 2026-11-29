@@ -1,11 +1,11 @@
 import type { Card, Label } from '@kanban/core/types';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { CheckCircle2, CheckSquare, Clock, MessageSquare, Paperclip, Repeat, TextIcon } from 'lucide-react';
+import { CheckCircle2, CheckSquare, Clock, CornerLeftUp, Lock, MessageSquare, Paperclip, Repeat, TextIcon } from 'lucide-react';
 import { attachmentUrl } from '../lib/api';
 import { DUE_CLASS, dueState, formatDue, PRIORITY_META } from '../lib/format';
 
-type CardWithCounts = Card & { attachmentCount?: number; commentCount?: number };
+type CardWithCounts = Card & { attachmentCount?: number; commentCount?: number; blockedBy?: number };
 
 export function CardView({ card, labels, dragging }: { card: CardWithCounts; labels: Map<string, Label>; dragging?: boolean }) {
   const done = card.checklist.filter((i) => i.done).length;
@@ -56,6 +56,12 @@ export function CardView({ card, labels, dragging }: { card: CardWithCounts; lab
             <CheckSquare className="size-3" /> {done}/{card.checklist.length}
           </span>
         )}
+        {!!card.blockedBy && !card.completedAt && (
+          <span className="flex items-center gap-0.5 rounded bg-red-500/15 px-1.5 py-0.5 text-red-500" title={`Bloqueado por ${card.blockedBy} card(s)`}>
+            <Lock className="size-3" /> {card.blockedBy}
+          </span>
+        )}
+        {card.parentCardId && <CornerLeftUp className="size-3 text-zinc-400" aria-label="Subtarefa" />}
         {card.recurrence && <Repeat className="size-3 text-accent-500" aria-label="Card recorrente" />}
         {card.description && <TextIcon className="size-3 text-zinc-400" />}
         {!!card.commentCount && (

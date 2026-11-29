@@ -6,6 +6,7 @@ import { createCard, deleteCard, duplicateCard, getCard, moveCard, searchCards, 
 import { addComment, listComments } from '../services/comments.js';
 import { listAttachments, readAttachmentForAgent } from '../services/attachments.js';
 import { getDashboard } from '../services/dashboard.js';
+import { addDependency, convertChecklistItem, getCardRelations, removeDependency } from '../services/dependencies.js';
 import { createAutomation, deleteAutomation, describeAutomation, listAutomations, updateAutomation } from '../services/automations.js';
 import { createColumn } from '../services/columns.js';
 import { completeCard, getMyDay } from '../services/today.js';
@@ -304,9 +305,14 @@ export const agentTools: AgentTool[] = [
     shape: { cardId: z.string() },
     run: async ({ cardId }, { db }) => {
       const card = await getCard(db, cardId);
-      const [comments, files] = await Promise.all([listComments(db, cardId), listAttachments(db, { cardId })]);
+      const [comments, files, relations] = await Promise.all([listComments(db, cardId), listAttachments(db, { cardId }), getCardRelations(db, cardId)]);
       return {
         ...card,
+        blockedBy: relations.blockedBy,
+        blocking: relations.blocking,
+        isBlocked: relations.isBlocked,
+        parent: relations.parent,
+        subtasks: relations.subtasks,
         comments: comments.map(({ author, content, createdAt }) => ({ author, content, createdAt })),
         attachments: files.map(({ id, filename, mime, size }) => ({ id, filename, mime, size })),
       };
@@ -374,6 +380,32 @@ export const agentTools: AgentTool[] = [
     },
     run: async ({ board, weeks, staleDays }, { db }) =>
       getDashboard(db, { boardId: board ? await resolveBoardId(db, board) : null, weeks, staleDays }),
+  }),
+  tool({
+    name: 'add_dependency',
+    description: 'Marca que um card está bloqueado por outro (o bloqueador precisa ser concluído antes). Recusa ciclos.',
+    shape: { cardId: z.string(), blockedByCardId: z.string() },
+    run: ({ cardId, blockedByCardId }, { db, actor }) => addDependency(db, cardId, blockedByCardId, actor),
+  }),
+  tool({
+    name: 'remove_dependency',
+    description: 'Remove um bloqueio entre dois cards.',
+    shape: { cardId: z.string(), blockedByCardId: z.string() },
+    run: ({ cardId, blockedByCardId }, { db, actor }) => removeDependency(db, cardId, blockedByCardId, actor),
+  }),
+  tool({
+    name: 'checklist_item_to_card',
+    description:
+      'Transforma um item do checklist em card (subtarefa) no mesmo quadro. Quando a subtarefa for concluída, o item é marcado no card pai.',
+    shape: { cardId: z.string(), item: z.string().describe('id ou texto do item'), column: z.string().optional().describe('Coluna de destino (nome ou id)') },
+    run: async ({ cardId, item, column }, { db, actor }) => {
+      let columnId: string | undefined;
+      if (column) {
+        const card = await getCard(db, cardId);
+        columnId = (await resolveColumn(db, card.boardId, column)).col.id;
+      }
+      return convertChecklistItem(db, cardId, item, { columnId }, actor);
+    },
   }),
   tool({
     name: 'list_automations',
@@ -660,6 +692,9 @@ export const TOOL_META: Record<string, { label: string; group: 'Quadros' | 'Card
   create_column: { label: 'Criar coluna', group: 'Quadros' },
   create_label: { label: 'Criar etiqueta', group: 'Quadros' },
   get_dashboard: { label: 'Ver métricas do painel', group: 'Quadros' },
+  add_dependency: { label: 'Criar bloqueios entre cards', group: 'Cards' },
+  remove_dependency: { label: 'Remover bloqueios', group: 'Cards' },
+  checklist_item_to_card: { label: 'Transformar item em subtarefa', group: 'Cards' },
   list_automations: { label: 'Ver automações', group: 'Quadros' },
   create_automation: { label: 'Criar automações', group: 'Quadros' },
   update_automation: { label: 'Ativar/desativar automações', group: 'Quadros' },

@@ -2,7 +2,7 @@ import type { Card, Column, Priority } from '@kanban/core/types';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarDays, History, KanbanSquare, List, Search, Settings2, Zap } from 'lucide-react';
 import { AutomationsModal } from '../components/AutomationsModal';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ActivityModal, BoardSettingsModal } from '../components/BoardModals';
 import { CardModal } from '../components/CardModal';
@@ -37,6 +37,9 @@ export function BoardPage() {
   });
 
   const [openCardId, setOpenCardIdState] = useState<string | null>(params.get('card'));
+  // Links para outros cards (bloqueios, subtarefas) mudam só o ?card=
+  const cardParam = params.get('card');
+  useEffect(() => setOpenCardIdState(cardParam), [cardParam]);
   // Card aberto fica na URL (?card=) — links compartilháveis
   const setOpenCardId = useCallback(
     (cardId: string | null) => {

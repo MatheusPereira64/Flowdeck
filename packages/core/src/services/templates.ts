@@ -39,7 +39,7 @@ export async function createTemplateFromCard(db: Db, cardId: string, input: { na
     description: card.description,
     priority: card.priority,
     color: card.color,
-    checklist: card.checklist.map((i) => ({ ...i, done: false })),
+    checklist: card.checklist.map(({ cardId: _c, ...i }) => ({ ...i, done: false })),
     createdAt: new Date().toISOString(),
   };
   await save(db, [...(await listCardTemplates(db)), tpl]);
@@ -58,7 +58,7 @@ export async function createCardFromTemplate(db: Db, templateId: string, columnI
   return createCard(
     db,
     columnId,
-    { title: tpl.title, description: tpl.description, priority: tpl.priority, color: tpl.color, checklist: tpl.checklist.map((i) => ({ ...i, id: randomUUID() })) },
+    { title: tpl.title, description: tpl.description, priority: tpl.priority, color: tpl.color, checklist: tpl.checklist.map(({ cardId: _c, ...i }) => ({ ...i, id: randomUUID() })) },
     actor,
   );
 }

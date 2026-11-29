@@ -24,7 +24,7 @@ const timestamps = {
     .$onUpdate(() => new Date()),
 };
 
-export type ChecklistItem = { id: string; text: string; done: boolean };
+export type ChecklistItem = { id: string; text: string; done: boolean; cardId?: string | null };
 
 export const boards = pgTable('boards', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -83,6 +83,8 @@ export const cards = pgTable(
     recurrenceSpawned: boolean('recurrence_spawned').notNull().default(false),
     /** Imagem anexada usada como capa (estilo Trello) */
     coverAttachmentId: uuid('cover_attachment_id'),
+    /** Card de origem quando este card nasceu de um item de checklist (subtarefa) */
+    parentCardId: uuid('parent_card_id'),
     position: doublePrecision('position').notNull(),
     archived: boolean('archived').notNull().default(false),
     ...timestamps,
@@ -170,6 +172,21 @@ export const attachments = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('attachments_card_idx').on(t.cardId), index('attachments_document_idx').on(t.documentId)],
+);
+
+/** "Card X está bloqueado por Y" (Y precisa ser concluído antes de X). */
+export const cardDependencies = pgTable(
+  'card_dependencies',
+  {
+    cardId: uuid('card_id')
+      .notNull()
+      .references(() => cards.id, { onDelete: 'cascade' }),
+    blockedById: uuid('blocked_by_id')
+      .notNull()
+      .references(() => cards.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.cardId, t.blockedById] }), index('card_deps_blocker_idx').on(t.blockedById)],
 );
 
 /** Comentários dos cards (do usuário ou de agentes). */

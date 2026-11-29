@@ -187,6 +187,8 @@ function LabelManager({ board }: { board: BoardDetail }) {
 const ACTION_LABEL: Record<string, string> = {
   'board.created': 'criou o quadro',
   'automation.created': 'criou uma automação',
+  'card.blocked': 'marcou um bloqueio',
+  'card.unblocked': 'removeu um bloqueio',
   'card.attachment_added': 'anexou um arquivo',
   'board.updated': 'editou o quadro',
   'column.created': 'criou uma coluna',

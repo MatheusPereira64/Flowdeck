@@ -4,6 +4,7 @@ import { DomainError, NotFoundError } from '../errors.js';
 import { evenPositions, positionAt } from '../position.js';
 import { attachments, boards, cardLabels, cards, columns, labels } from '../schema.js';
 import { dispatchCardEvents, type CardEvent } from './automations.js';
+import { syncParentChecklist } from './dependencies.js';
 import {
   cardQuerySchema,
   createCardSchema,
@@ -173,10 +174,12 @@ export async function moveCard(db: Db, id: string, input: MoveCardInput, actor: 
       events.push({ type: 'card_moved', cardId: id, boardId: target.boardId, columnId });
     }
     if (target.isDone && !card.completedAt) events.push({ type: 'card_completed', cardId: id, boardId: target.boardId });
-    return { ...updated!, labelIds: await labelIdsOf(tx, id) };
+    return { ...updated!, labelIds: await labelIdsOf(tx, id), wasDone: !!card.completedAt };
   });
+  const { wasDone, ...moved } = result;
+  if (wasDone !== !!moved.completedAt && moved.parentCardId) await syncParentChecklist(db, id, !!moved.completedAt, actor);
   await dispatchCardEvents(db, events);
-  return result;
+  return moved;
 }
 
 /**
@@ -211,7 +214,7 @@ async function spawnNextOccurrence(tx: Tx, card: typeof cards.$inferSelect, prev
       color: card.color,
       startDate: card.startDate ? new Date(card.startDate.getTime() + shift) : null,
       dueDate: due,
-      checklist: card.checklist.map((i) => ({ ...i, done: false })),
+      checklist: card.checklist.map(({ cardId: _c, ...i }) => ({ ...i, done: false })),
       recurrence: rule,
       seriesId: card.seriesId ?? card.id,
       position,
@@ -239,7 +242,7 @@ export async function duplicateCard(db: Db, id: string, input: { columnId?: stri
       color: src.color,
       startDate: src.startDate?.toISOString() ?? null,
       dueDate: src.dueDate?.toISOString() ?? null,
-      checklist: input.keepChecklist === false ? [] : src.checklist.map((i) => ({ ...i })),
+      checklist: input.keepChecklist === false ? [] : src.checklist.map(({ cardId: _c, ...i }) => ({ ...i })),
       labelIds: sameBoard ? src.labelIds : [],
       recurrence: src.recurrence,
     },
@@ -251,6 +254,18 @@ export async function deleteCard(db: Db, id: string, actor: Actor = 'user') {
   const [card] = await db.delete(cards).where(eq(cards.id, id)).returning();
   if (!card) throw new NotFoundError('Card', id);
   await logActivity(db, { boardId: card.boardId, actor, action: 'card.deleted', payload: { title: card.title } });
+  // Subtarefa excluída: o item do checklist do card pai volta a ser um item comum
+  if (card.parentCardId) {
+    const [parent] = await db.select({ checklist: cards.checklist }).from(cards).where(eq(cards.id, card.parentCardId));
+    if (parent?.checklist.some((i) => i.cardId === id)) {
+      await db
+        .update(cards)
+        .set({ checklist: parent.checklist.map((i) => (i.cardId === id ? { id: i.id, text: i.text, done: i.done } : i)) })
+        .where(eq(cards.id, card.parentCardId));
+    }
+  }
+  // Subtarefas deste card perdem o vínculo
+  await db.update(cards).set({ parentCardId: null }).where(eq(cards.parentCardId, id));
 }
 
 /** Busca de cards entre quadros: texto, prioridade, prazos, atrasados. */

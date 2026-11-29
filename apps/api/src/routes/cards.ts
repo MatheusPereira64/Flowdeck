@@ -1,4 +1,4 @@
-import { addComment, completeCard, getDashboard, getMyDay, searchEverything, createCard, createCardFromTemplate, createTemplateFromCard, deleteCardTemplate, duplicateCard, listCardTemplates, deleteCard, deleteComment, getCard, listActivity, listComments, moveCard, searchCards, updateCard, updateComment, uuidParam } from '@kanban/core';
+import { addComment, addDependency, convertChecklistItem, getCardRelations, removeDependency, completeCard, getDashboard, getMyDay, searchEverything, createCard, createCardFromTemplate, createTemplateFromCard, deleteCardTemplate, duplicateCard, listCardTemplates, deleteCard, deleteComment, getCard, listActivity, listComments, moveCard, searchCards, updateCard, updateComment, uuidParam } from '@kanban/core';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 
@@ -27,6 +27,20 @@ export const cardRoutes: FastifyPluginAsync = async (app) => {
     return searchEverything(db, q);
   });
   app.get('/today', opts, async () => getMyDay(db));
+  app.get('/cards/:id/relations', opts, async (req) => getCardRelations(db, uuidParam.parse(req.params).id));
+  app.post('/cards/:id/dependencies', opts, async (req) => {
+    const { blockedById } = z.object({ blockedById: z.uuid() }).parse(req.body);
+    return addDependency(db, uuidParam.parse(req.params).id, blockedById, req.actor);
+  });
+  app.delete('/cards/:id/dependencies/:blockedById', opts, async (req) => {
+    const p = z.object({ id: z.uuid(), blockedById: z.uuid() }).parse(req.params);
+    return removeDependency(db, p.id, p.blockedById, req.actor);
+  });
+  app.post('/cards/:id/checklist/:itemId/convert', opts, async (req, reply) => {
+    const p = z.object({ id: z.uuid(), itemId: z.string().min(1) }).parse(req.params);
+    const body = z.object({ columnId: z.uuid().optional() }).parse(req.body ?? {});
+    return reply.status(201).send(await convertChecklistItem(db, p.id, p.itemId, body, req.actor));
+  });
   app.get('/dashboard', { schema: { tags: ['dashboard'] } }, async (req) => {
     const q = z
       .object({ boardId: z.uuid().optional(), weeks: z.coerce.number().int().min(2).max(26).optional(), staleDays: z.coerce.number().int().min(1).max(90).optional() })
