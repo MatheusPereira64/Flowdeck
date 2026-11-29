@@ -12,6 +12,7 @@ import { PlanTreesPage } from './pages/PlanTreesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { TodayPage } from './pages/TodayPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { DataPage } from './pages/DataPage';
 
 // Editores pesados (Excalidraw / React Flow) carregados sob demanda
 const DrawingEditorPage = lazy(() => import('./pages/DrawingEditorPage').then((m) => ({ default: m.DrawingEditorPage })));
@@ -38,6 +39,7 @@ export function App() {
         <Route path="/documents/:id" element={<DocumentsPage />} />
         <Route path="/agents" element={<AgentsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/data" element={<DataPage />} />
         <Route path="*" element={<Navigate to="/boards" replace />} />
       </Route>
     </Routes>

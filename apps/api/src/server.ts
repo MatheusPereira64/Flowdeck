@@ -1,4 +1,4 @@
-import { closeDb, loadEnv, sweepOrphanAttachments } from '@kanban/core';
+import { closeDb, loadEnv, startBackupScheduler, sweepOrphanAttachments } from '@kanban/core';
 import { startRoutineScheduler } from './agent/routines.js';
 import { buildApp } from './app.js';
 
@@ -20,7 +20,12 @@ process.on('SIGINT', () => void shutdown('SIGINT'));
 process.on('SIGTERM', () => void shutdown('SIGTERM'));
 
 await app.listen({ host, port });
-stopScheduler = startRoutineScheduler(app.db, app.log);
+const stopRoutines = startRoutineScheduler(app.db, app.log);
+const stopBackups = startBackupScheduler(app.db, app.log);
+stopScheduler = () => {
+  stopRoutines();
+  stopBackups();
+};
 // Anexos de cards/quadros excluídos: o banco remove a linha (cascade), aqui limpamos o arquivo
 sweepOrphanAttachments(app.db)
   .then((n) => n && app.log.info(`${n} arquivo(s) de anexo órfão(s) removido(s)`))

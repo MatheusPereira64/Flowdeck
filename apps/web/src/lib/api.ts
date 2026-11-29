@@ -133,7 +133,26 @@ export type CardPatch = Partial<
 >;
 
 export type AutomationWithRule = Automation & { rule: string };
+export type BackupFile = { name: string; size: number; createdAt: string };
+export type BackupSettings = { enabled: boolean; intervalHours: number; keep: number; includeSecrets: boolean };
+export type RestoreResult = { counts: Record<string, number>; restoredFiles: number; safetyBackup: string; exportedAt: string };
 export const api = {
+  backups: {
+    list: () => get<{ files: BackupFile[]; settings: BackupSettings; state: { lastRunAt?: string; lastFile?: string; reason?: string } | null }>('/backups'),
+    run: () => post<{ name: string; size: number }>('/backups', {}),
+    saveSettings: (s: Partial<BackupSettings>) => request<BackupSettings>('PUT', '/backups/settings', s),
+    restoreSaved: (name: string) => post<RestoreResult>(`/backups/${encodeURIComponent(name)}/restore`, {}),
+    restoreFile: async (file: File): Promise<RestoreResult> => {
+      const form = new FormData();
+      form.append('file', file, file.name);
+      const res = await fetch('/api/backup/restore', { method: 'POST', body: form });
+      const body = await res.json().catch(() => undefined);
+      if (!res.ok) throw new ApiError(res.status, (body as { message?: string })?.message ?? `Falha (${res.status})`, body);
+      return body as RestoreResult;
+    },
+    exportUrl: (o: { secrets?: boolean; files?: boolean } = {}) => `/api/backup/export?secrets=${o.secrets ? 1 : 0}&files=${o.files === false ? 0 : 1}`,
+    fileUrl: (name: string) => `/api/backups/${encodeURIComponent(name)}`,
+  },
   relations: {
     get: (cardId: string) => get<CardRelations>(`/cards/${cardId}/relations`),
     addBlocker: (cardId: string, blockedById: string) => post<CardRelations>(`/cards/${cardId}/dependencies`, { blockedById }),

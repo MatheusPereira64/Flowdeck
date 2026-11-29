@@ -48,11 +48,11 @@ Objetivo: o Flowdeck lembrar e repetir as coisas por você.
 | Dependências e subtarefas ✅ | "Bloqueado por / Bloqueia" entre cards de qualquer quadro (sem ciclos), 🔒 no quadro; item do checklist vira card-subtarefa e é marcado quando ela é concluída. Ferramentas `add_dependency`, `remove_dependency`, `checklist_item_to_card`. |
 | Linha do tempo (Gantt) ✅ | Aba "Linha do tempo" no quadro: barras por coluna, escala dias/semanas/meses, arrastar para mover e puxar as pontas para início/prazo, setas de dependência (vermelhas quando há conflito) e lista de cards sem datas. |
 
-## Etapa 5 — Infraestrutura ⏳ (próxima)
+## Etapa 5 — Infraestrutura 🚧
 
 | Item | Descrição |
 | --- | --- |
-| Backup e exportação | JSON/Markdown e backup automático do Postgres. |
+| Backup e exportação ✅ | Página **Dados**: backup automático (intervalo e retenção configuráveis) em `data/backups`, backup completo `.json.gz` com anexos, restauração com cópia de segurança prévia, exportação de quadros e documentos em Markdown; ferramenta `create_backup`. |
 | Acesso pela rede de casa | Usar no celular com senha. |
 | Tempo real | Mudanças dos agentes aparecem na hora (SSE), sem polling. |
 | Testes e CI | Vitest nos serviços e ferramentas, Playwright nos fluxos principais, GitHub Actions. |

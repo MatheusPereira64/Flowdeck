@@ -10,6 +10,7 @@ import {
   Heading1,
   Heading2,
   Italic,
+  Download,
   Link2,
   Paperclip,
   List,
@@ -331,6 +332,14 @@ function DocumentEditor({ id }: { id: string }) {
               if (files.length) void uploadAndInsert(files);
             }}
           />
+          <a
+            href={`/api/documents/${id}/export.md`}
+            download
+            title="Exportar em Markdown (.md)"
+            className="rounded p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+          >
+            <Download className="size-4" />
+          </a>
           <button
             onClick={() => setShowAtt((v) => !v)}
             title="Anexos do documento"

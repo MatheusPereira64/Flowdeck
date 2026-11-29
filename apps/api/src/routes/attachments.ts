@@ -1,4 +1,3 @@
-import multipart from '@fastify/multipart';
 import {
   MAX_ATTACHMENT_BYTES,
   addAttachment,
@@ -28,7 +27,6 @@ async function readUpload(req: FastifyRequest) {
 
 export const attachmentRoutes: FastifyPluginAsync = async (app) => {
   const db = app.db;
-  await app.register(multipart);
 
   app.get('/cards/:id/attachments', opts, async (req) => listAttachments(db, { cardId: uuidParam.parse(req.params).id }));
   app.post('/cards/:id/attachments', opts, async (req, reply) => {

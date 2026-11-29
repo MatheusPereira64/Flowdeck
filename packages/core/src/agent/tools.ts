@@ -6,6 +6,7 @@ import { createCard, deleteCard, duplicateCard, getCard, moveCard, searchCards, 
 import { addComment, listComments } from '../services/comments.js';
 import { listAttachments, readAttachmentForAgent } from '../services/attachments.js';
 import { getDashboard } from '../services/dashboard.js';
+import { runBackup } from '../services/backup.js';
 import { addDependency, convertChecklistItem, getCardRelations, removeDependency } from '../services/dependencies.js';
 import { createAutomation, deleteAutomation, describeAutomation, listAutomations, updateAutomation } from '../services/automations.js';
 import { createColumn } from '../services/columns.js';
@@ -408,6 +409,12 @@ export const agentTools: AgentTool[] = [
     },
   }),
   tool({
+    name: 'create_backup',
+    description: 'Salva agora um backup completo do Flowdeck (data/backups). Use antes de mudanças grandes em massa.',
+    shape: {},
+    run: (_a, { db }) => runBackup(db, { reason: 'agente' }),
+  }),
+  tool({
     name: 'list_automations',
     description: 'Lista as automações (regras "quando → então") de um quadro, com descrição legível, se estão ativas e quantas vezes rodaram.',
     shape: { board: z.string() },
@@ -695,6 +702,7 @@ export const TOOL_META: Record<string, { label: string; group: 'Quadros' | 'Card
   add_dependency: { label: 'Criar bloqueios entre cards', group: 'Cards' },
   remove_dependency: { label: 'Remover bloqueios', group: 'Cards' },
   checklist_item_to_card: { label: 'Transformar item em subtarefa', group: 'Cards' },
+  create_backup: { label: 'Fazer backup', group: 'Quadros' },
   list_automations: { label: 'Ver automações', group: 'Quadros' },
   create_automation: { label: 'Criar automações', group: 'Quadros' },
   update_automation: { label: 'Ativar/desativar automações', group: 'Quadros' },

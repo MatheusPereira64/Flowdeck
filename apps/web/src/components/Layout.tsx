@@ -11,6 +11,7 @@ import {
   MessageSquarePlus,
   Moon,
   BarChart3,
+  DatabaseBackup,
   Bot,
   Palette,
   PenTool,
@@ -111,6 +112,15 @@ export function Layout() {
               <PanelLeft className="size-4" />
             </button>
             <NavLink
+              to="/data"
+              title="Dados, backup e acesso"
+              className={({ isActive }) =>
+                `flex w-14 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[10px] font-medium ${isActive ? 'bg-accent-500/15 text-accent-500' : 'text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800'}`
+              }
+            >
+              <DatabaseBackup className="size-5" /> Dados
+            </NavLink>
+            <NavLink
               to="/settings"
               title="Aparência"
               className={({ isActive }) =>
@@ -182,7 +192,7 @@ function MobileLinks({ theme, onToggleTheme }: { theme: string; onToggleTheme: (
         </button>
       </div>
       <div className="grid grid-cols-4 gap-1">
-        {[...RAIL, { to: '/settings', label: 'Aparência', icon: Palette, match: ['/settings'] }].map(({ to, label, icon: Icon }) => (
+        {[...RAIL, { to: '/data', label: 'Dados e backup', icon: DatabaseBackup, match: ['/data'] }, { to: '/settings', label: 'Aparência', icon: Palette, match: ['/settings'] }].map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
