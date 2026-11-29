@@ -1,4 +1,4 @@
-export { getDb, closeDb, type Db } from './db.js';
+export { getDb, closeDb, listenChanges, type Db, type DbChange } from './db.js';
 export { attachmentsDir, loadEnv, repoRoot, requireEnv } from './env.js';
 export { NotFoundError, DomainError } from './errors.js';
 export * as schema from './schema.js';

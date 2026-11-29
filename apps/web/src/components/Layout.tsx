@@ -28,6 +28,7 @@ import { useAppearance } from '../lib/appearance';
 import { LogoMark } from './Logo';
 import { OnboardingProvider } from './Onboarding';
 import { RemindersProvider } from '../lib/reminders';
+import { RealtimeProvider } from '../lib/realtime';
 import { CommandPaletteProvider, shortcutLabel, useCommandPalette } from './CommandPalette';
 
 const RAIL: { to: string; label: string; icon: LucideIcon; match: string[] }[] = [
@@ -83,6 +84,7 @@ export function Layout() {
 
   return (
     <OnboardingProvider>
+      <RealtimeProvider>
       <RemindersProvider>
       <CommandPaletteProvider>
       <div className="flex h-full">
@@ -175,6 +177,7 @@ export function Layout() {
       </div>
       </CommandPaletteProvider>
       </RemindersProvider>
+      </RealtimeProvider>
     </OnboardingProvider>
   );
 }

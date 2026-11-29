@@ -54,5 +54,5 @@ Objetivo: o Flowdeck lembrar e repetir as coisas por você.
 | --- | --- |
 | Backup e exportação ✅ | Página **Dados**: backup automático (intervalo e retenção configuráveis) em `data/backups`, backup completo `.json.gz` com anexos, restauração com cópia de segurança prévia, exportação de quadros e documentos em Markdown; ferramenta `create_backup`. |
 | Acesso pela rede de casa ✅ | Senha (scrypt) com sessão por cookie de 30 dias, limite de tentativas, proteção CSRF, encerrar sessões; `pnpm dev:lan` / `pnpm start:lan` e a API servindo o front buildado (`pnpm start`). |
-| Tempo real | Mudanças dos agentes aparecem na hora (SSE), sem polling. |
+| Tempo real ✅ | Triggers no Postgres (LISTEN/NOTIFY) → API → navegador por SSE: mudanças da interface, dos agentes do chat, das rotinas e do MCP aparecem em menos de 1 s; atualização adiada durante o arrastar. |
 | Testes e CI | Vitest nos serviços e ferramentas, Playwright nos fluxos principais, GitHub Actions. |

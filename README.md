@@ -52,6 +52,7 @@ Fale ou escreva o que está pensando e o agente cria cards, organiza prazos, mon
 | 🌳 **Árvores de planos** | Objetivos → etapas com status, notas, layout automático e vínculo com cards. |
 | ✏️ **Desenhos** | Quadro branco com Excalidraw, salvo automaticamente — e o agente também desenha (fluxogramas, mapas mentais, formas). |
 | 🔌 **MCP** | 31 ferramentas para Claude Desktop, Claude Code e outros clientes MCP. |
+| ⚡ **Tempo real** | O que o agente (ou o MCP) faz aparece na hora na tela, sem recarregar. |
 | 📱 **Acesso pela rede** | Abra no celular pelo Wi-Fi de casa, protegido por senha. |
 | 💾 **Backup** | Backups automáticos diários, exportação completa (com anexos) e em Markdown, restauração com um clique. |
 | 📈 **Linha do tempo** | Gantt do quadro: arraste para mudar datas, veja dependências e conflitos. |

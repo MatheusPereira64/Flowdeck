@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ActivityModal, BoardSettingsModal } from '../components/BoardModals';
 import { CardModal } from '../components/CardModal';
+import { setRealtimePaused, useRealtime } from '../lib/realtime';
 import { TimelineView } from '../components/views/TimelineView';
 import { ColumnSettingsModal } from '../components/ColumnSettingsModal';
 import { Button, ErrorBox, inputClass, PageHeader } from '../components/ui';
@@ -30,12 +31,13 @@ export function BoardPage() {
   const [params, setParams] = useSearchParams();
   const view: ViewId = VIEWS.some((v) => v.id === params.get('view')) ? (params.get('view') as ViewId) : 'board';
   const [dragging, setDragging] = useState(false);
+  const realtime = useRealtime();
 
   const board = useQuery({
     queryKey: ['board', id],
     queryFn: () => api.boards.get(id),
-    // Reflete mudanças feitas por agentes; pausa durante arrastar
-    refetchInterval: dragging ? false : 5_000,
+    // Mudanças de agentes chegam pelo tempo real (SSE); o polling é só um plano B
+    refetchInterval: dragging ? false : realtime ? 60_000 : 5_000,
   });
 
   const [openCardId, setOpenCardIdState] = useState<string | null>(params.get('card'));
@@ -72,7 +74,10 @@ export function BoardPage() {
     return (k: Card) =>
       (!t || k.title.toLowerCase().includes(t) || k.description.toLowerCase().includes(t)) && (!filterPriority || k.priority === filterPriority);
   }, [filterText, filterPriority]);
-  const onDraggingChange = useCallback((d: boolean) => setDragging(d), []);
+  const onDraggingChange = useCallback((d: boolean) => {
+    setDragging(d);
+    setRealtimePaused(d);
+  }, []);
 
   if (board.error) return <ErrorBox error={board.error} />;
   if (!board.data) return <div className="p-6 text-sm text-zinc-500">Carregando...</div>;

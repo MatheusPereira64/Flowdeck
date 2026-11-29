@@ -17,6 +17,7 @@ import { planTreeRoutes } from './routes/planTrees.js';
 import { attachmentRoutes } from './routes/attachments.js';
 import { automationRoutes } from './routes/automations.js';
 import { backupRoutes } from './routes/backup.js';
+import { eventRoutes } from './routes/events.js';
 import { authRoutes, registerAuthGuard } from './auth.js';
 import fastifyStatic from '@fastify/static';
 import { existsSync } from 'node:fs';
@@ -93,6 +94,7 @@ export async function buildApp(opts: { db?: Db; webOrigin?: string; logger?: boo
   await app.register(automationRoutes, { prefix: '/api' });
   await app.register(backupRoutes, { prefix: '/api' });
   await app.register(authRoutes, { prefix: '/api' });
+  await app.register(eventRoutes, { prefix: '/api' });
 
   // Modo "produção"/rede: a própria API entrega o front buildado (apps/web/dist)
   const webDist = resolve(repoRoot(), 'apps', 'web', 'dist');

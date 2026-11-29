@@ -16,6 +16,24 @@ export function getDb(): Db {
   return db;
 }
 
+export type DbChange = { t: string; op: 'insert' | 'update' | 'delete'; id?: string | null; b?: string | null; c?: string | null; d?: string | null; cv?: string | null };
+
+/**
+ * Escuta o canal flowdeck_changes (triggers do banco). Funciona para alterações de qualquer processo:
+ * API, servidor MCP, rotinas. Retorna uma função para parar.
+ */
+export async function listenChanges(onChange: (c: DbChange) => void): Promise<() => Promise<void>> {
+  getDb();
+  const sub = await client!.listen('flowdeck_changes', (payload) => {
+    try {
+      onChange(JSON.parse(payload) as DbChange);
+    } catch {
+      /* payload inválido: ignora */
+    }
+  });
+  return () => sub.unlisten();
+}
+
 export async function closeDb(): Promise<void> {
   await client?.end({ timeout: 5 });
   client = null;

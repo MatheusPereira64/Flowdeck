@@ -1108,7 +1108,7 @@ function CommentsPanel({ card }: { card: Card }) {
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
-  const comments = useQuery({ queryKey: ['card-comments', card.id], queryFn: () => api.cards.comments(card.id), refetchInterval: 10_000 });
+  const comments = useQuery({ queryKey: ['card-comments', card.id], queryFn: () => api.cards.comments(card.id), refetchInterval: 60_000 });
   const activity = useQuery({ queryKey: ['card-activity', card.id], queryFn: () => api.cards.activity(card.id), enabled: details });
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['card-comments', card.id] });
