@@ -5,3 +5,5 @@ dist
 .DS_Store
 apps/web/public/excalidraw-assets
 data/
+test-results/
+playwright-report/

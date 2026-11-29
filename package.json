@@ -19,9 +19,12 @@
     "db:seed:demo": "pnpm --filter @kanban/core db:seed:demo",
     "dev:lan": "concurrently -n api,web -c blue,green \"pnpm --filter @kanban/api dev\" \"pnpm --filter @kanban/web dev --host\"",
     "start": "pnpm --filter @kanban/web build && pnpm --filter @kanban/api serve",
-    "start:lan": "pnpm --filter @kanban/web build && pnpm --filter @kanban/api serve:lan"
+    "start:lan": "pnpm --filter @kanban/web build && pnpm --filter @kanban/api serve:lan",
+    "test": "pnpm --filter @kanban/core test && pnpm --filter @kanban/api test",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "concurrently": "^10.0.7",
     "typescript": "^5.9.3"
   },

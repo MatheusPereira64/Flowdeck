@@ -78,7 +78,8 @@ export function registerAuthGuard(app: FastifyInstance) {
         let ok = false;
         try {
           const o = new URL(origin);
-          ok = o.host === req.headers.host || o.host === req.headers['x-forwarded-host'] || origin === (process.env.WEB_ORIGIN ?? 'http://localhost:5173');
+          const norm = (h?: string | string[]) => String(Array.isArray(h) ? h[0] : (h ?? '')).replace(/:(80|443)$/, '');
+          ok = norm(o.host) === norm(req.headers.host) || norm(o.host) === norm(req.headers['x-forwarded-host']) || origin === (process.env.WEB_ORIGIN ?? 'http://localhost:5173');
         } catch {
           ok = false;
         }

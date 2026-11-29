@@ -9,7 +9,8 @@
     "build": "tsup",
     "typecheck": "tsc -p tsconfig.json",
     "serve": "tsx src/server.ts --serve-web",
-    "serve:lan": "tsx src/server.ts --serve-web --lan"
+    "serve:lan": "tsx src/server.ts --serve-web --lan",
+    "test": "vitest run"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
@@ -29,6 +30,7 @@
     "@types/node": "^22.10.0",
     "tsup": "^9.0.0",
     "tsx": "^4.23.15",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
   }
 }

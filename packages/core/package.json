@@ -16,7 +16,9 @@
     "db:seed": "tsx src/seed.ts",
     "typecheck": "tsc -p tsconfig.json",
     "build": "echo \"core is consumed as source\"",
-    "db:seed:demo": "tsx src/seed-demo.ts"
+    "db:seed:demo": "tsx src/seed-demo.ts",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "dotenv": "^18.0.10",
@@ -29,6 +31,7 @@
     "@types/node": "^22.10.0",
     "drizzle-kit": "^0.31.11",
     "tsx": "^4.23.15",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
   }
 }

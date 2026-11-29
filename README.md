@@ -9,6 +9,7 @@
 Quadros estilo Trello, lista, calendário, linha do tempo, painel de métricas, automações, documentos, árvores de planos e um quadro branco estilo Excalidraw.
 Fale ou escreva o que está pensando e o agente cria cards, organiza prazos, monta planos e desenha por você.
 
+[![CI](https://github.com/MatheusPereira64/Flowdeck/actions/workflows/ci.yml/badge.svg)](https://github.com/MatheusPereira64/Flowdeck/actions/workflows/ci.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB)
 ![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
@@ -157,6 +158,8 @@ Abra **http://localhost:5173** — o tutorial de boas-vindas guia o resto.
 | `pnpm db:seed` / `pnpm db:seed:demo` | dados de exemplo simples / completos |
 | `pnpm typecheck` / `pnpm build` | checagem de tipos / build de todos os pacotes |
 | `pnpm start` | versão otimizada: builda o front e a API serve tudo em **http://localhost:3333** |
+| `pnpm test` | testes dos serviços, ferramentas dos agentes e API (Vitest, banco `kanban_test` criado sozinho) |
+| `pnpm test:e2e` | testes de ponta a ponta no navegador (Playwright; rode antes `pnpm --filter @kanban/web build`) |
 | `pnpm dev:lan` / `pnpm start:lan` | igual a `dev`/`start`, mas aceitando acesso de outros aparelhos da rede |
 
 Para atualizar: `git pull`, `pnpm install`, `pnpm db:migrate` e reinicie o `pnpm dev`.
