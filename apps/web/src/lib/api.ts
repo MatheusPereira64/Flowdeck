@@ -1,6 +1,7 @@
 import type {
   Activity,
   Attachment,
+  Dashboard,
   Agent,
   AgentRoutine,
   RoutineSchedule,
@@ -128,6 +129,8 @@ export type CardPatch = Partial<
 >;
 
 export const api = {
+  dashboard: (q: { boardId?: string; weeks?: number; staleDays?: number } = {}) =>
+    get<Dashboard>(`/dashboard?${new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)]))}`),
   attachments: {
     listCard: (cardId: string) => get<Attachment[]>(`/cards/${cardId}/attachments`),
     listDocument: (docId: string) => get<Attachment[]>(`/documents/${docId}/attachments`),

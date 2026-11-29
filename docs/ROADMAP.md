@@ -39,11 +39,11 @@ Objetivo: o Flowdeck lembrar e repetir as coisas por você.
 | Busca global (Ctrl+K) ✅ | Cards (inclusive checklist), documentos (inclusive tags), quadros, etapas de árvores, desenhos e conversas + ações rápidas e "perguntar ao agente". |
 | Anexos ✅ | Arquivos em cards e documentos (até 25 MB): arrastar, colar print (Ctrl+V) ou enviar. Imagem como capa do card, imagens embutidas no documento. O agente lê texto, PDFs e imagens (modelos com visão) com `read_attachment`. |
 
-## Etapa 4 — Visão e automação ⏳ (próxima)
+## Etapa 4 — Visão e automação 🚧
 
 | Item | Descrição |
 | --- | --- |
-| Dashboard | Concluídos por semana, tempo por coluna, cards parados, progresso das árvores. |
+| Painel ✅ | Concluídos x criados por semana, tempo médio por coluna (gargalo), cards parados, por prioridade/coluna, progresso das árvores, ações suas x dos agentes; "Analisar com IA" e ferramenta `get_dashboard`. |
 | Automações | Regras "quando → então" (ex.: ao mover para Concluído, marcar o checklist). |
 | Dependências e subtarefas | "Bloqueado por", itens de checklist virando cards. |
 | Linha do tempo (Gantt) | Projetos com início e prazo numa linha do tempo. |

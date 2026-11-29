@@ -7,6 +7,7 @@ import { agentToolMap } from '../agent/tools.js';
 /** Ferramentas que só leem dados (nunca pedem confirmação). */
 export const READ_ONLY_TOOLS = new Set([
   'global_search',
+  'get_dashboard',
   'read_attachment',
   'list_boards',
   'get_board',

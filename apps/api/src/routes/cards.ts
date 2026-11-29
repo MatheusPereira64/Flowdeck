@@ -1,4 +1,4 @@
-import { addComment, completeCard, getMyDay, searchEverything, createCard, createCardFromTemplate, createTemplateFromCard, deleteCardTemplate, duplicateCard, listCardTemplates, deleteCard, deleteComment, getCard, listActivity, listComments, moveCard, searchCards, updateCard, updateComment, uuidParam } from '@kanban/core';
+import { addComment, completeCard, getDashboard, getMyDay, searchEverything, createCard, createCardFromTemplate, createTemplateFromCard, deleteCardTemplate, duplicateCard, listCardTemplates, deleteCard, deleteComment, getCard, listActivity, listComments, moveCard, searchCards, updateCard, updateComment, uuidParam } from '@kanban/core';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 
@@ -27,6 +27,12 @@ export const cardRoutes: FastifyPluginAsync = async (app) => {
     return searchEverything(db, q);
   });
   app.get('/today', opts, async () => getMyDay(db));
+  app.get('/dashboard', { schema: { tags: ['dashboard'] } }, async (req) => {
+    const q = z
+      .object({ boardId: z.uuid().optional(), weeks: z.coerce.number().int().min(2).max(26).optional(), staleDays: z.coerce.number().int().min(1).max(90).optional() })
+      .parse(req.query);
+    return getDashboard(db, q);
+  });
   app.post('/cards/:id/complete', opts, async (req) => completeCard(db, uuidParam.parse(req.params).id, req.actor));
   app.get('/card-templates', opts, async () => listCardTemplates(db));
   app.post('/cards/:id/template', opts, async (req, reply) => {

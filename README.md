@@ -52,6 +52,7 @@ Fale ou escreva o que está pensando e o agente cria cards, organiza prazos, mon
 | 🌳 **Árvores de planos** | Objetivos → etapas com status, notas, layout automático e vínculo com cards. |
 | ✏️ **Desenhos** | Quadro branco com Excalidraw, salvo automaticamente — e o agente também desenha (fluxogramas, mapas mentais, formas). |
 | 🔌 **MCP** | 31 ferramentas para Claude Desktop, Claude Code e outros clientes MCP. |
+| 📊 **Painel** | Ritmo semanal, gargalos por coluna, cards parados e progresso dos planos — com análise pela IA. |
 | 📎 **Anexos** | Arraste, cole um print ou envie arquivos para cards e documentos. Imagem vira capa do card; o agente lê PDFs, textos e imagens. |
 | 🔎 **Busca global** | **Ctrl+K** em qualquer tela: cards, documentos, quadros, planos, desenhos e conversas, com ações rápidas. |
 | 🎨 **Personalização** | Tema claro/escuro, cor de destaque, densidade, tutorial de boas-vindas e layout **responsivo** (celular, tablet e desktop). |

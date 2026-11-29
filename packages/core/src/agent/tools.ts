@@ -5,6 +5,7 @@ import { createBoard, getBoardDetail, listBoards, updateBoard } from '../service
 import { createCard, deleteCard, duplicateCard, getCard, moveCard, searchCards, updateCard } from '../services/cards.js';
 import { addComment, listComments } from '../services/comments.js';
 import { listAttachments, readAttachmentForAgent } from '../services/attachments.js';
+import { getDashboard } from '../services/dashboard.js';
 import { createColumn } from '../services/columns.js';
 import { completeCard, getMyDay } from '../services/today.js';
 import { searchEverything } from '../services/search.js';
@@ -362,6 +363,18 @@ export const agentTools: AgentTool[] = [
     run: async ({ board, limit }, { db }) => listActivity(db, { boardId: await resolveBoardId(db, board), limit }),
   }),
   tool({
+    name: 'get_dashboard',
+    description:
+      'Métricas de produtividade: concluídos x criados por semana, tempo médio por coluna, cards parados, atrasados, progresso das árvores e quem fez as ações. Use para revisões e para sugerir prioridades.',
+    shape: {
+      board: z.string().optional().describe('Nome ou id do quadro; omita para todos'),
+      weeks: z.number().int().min(2).max(26).optional(),
+      staleDays: z.number().int().min(1).max(90).optional().describe('Dias sem alteração para considerar parado (padrão 7)'),
+    },
+    run: async ({ board, weeks, staleDays }, { db }) =>
+      getDashboard(db, { boardId: board ? await resolveBoardId(db, board) : null, weeks, staleDays }),
+  }),
+  tool({
     name: 'list_plan_trees',
     description: 'Lista as árvores de planos/caminhos com progresso.',
     shape: {},
@@ -561,6 +574,7 @@ export const TOOL_META: Record<string, { label: string; group: 'Quadros' | 'Card
   update_board: { label: 'Personalizar quadro (cor/fundo)', group: 'Quadros' },
   create_column: { label: 'Criar coluna', group: 'Quadros' },
   create_label: { label: 'Criar etiqueta', group: 'Quadros' },
+  get_dashboard: { label: 'Ver métricas do painel', group: 'Quadros' },
   recent_activity: { label: 'Ver histórico', group: 'Quadros' },
   create_card: { label: 'Criar card', group: 'Cards' },
   update_card: { label: 'Editar card', group: 'Cards' },

@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  BarChart3,
   Bot,
   CalendarClock,
   CheckCircle2,
@@ -120,6 +121,7 @@ function Palette_({ onClose }: { onClose: () => void }) {
       { key: 'nav-today', group: 'Ir para', icon: Sun, title: 'Meu dia', run: () => go('/today') },
       { key: 'nav-boards', group: 'Ir para', icon: LayoutGrid, title: 'Quadros', run: () => go('/boards') },
       { key: 'nav-chat', group: 'Ir para', icon: MessageSquare, title: 'Chat', run: () => go('/chat') },
+      { key: 'nav-dash', group: 'Ir para', icon: BarChart3, title: 'Painel (métricas)', run: () => go('/dashboard') },
       { key: 'nav-agenda', group: 'Ir para', icon: CalendarClock, title: 'Agenda', run: () => go('/agenda') },
       { key: 'nav-docs', group: 'Ir para', icon: FileText, title: 'Documentos', run: () => go('/documents') },
       { key: 'nav-plans', group: 'Ir para', icon: GitBranch, title: 'Árvores de planos', run: () => go('/plans') },

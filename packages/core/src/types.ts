@@ -38,3 +38,4 @@ export type BoardDetail = Board & {
   columns: (Column & { cards: (Card & { attachmentCount: number; commentCount: number })[] })[];
 };
 export type CardSearchResult = Omit<Card, 'labelIds'> & { columnName: string; boardName: string; boardColor: string };
+export type { Dashboard } from './services/dashboard.js';
