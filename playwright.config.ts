@@ -31,6 +31,8 @@ export default defineConfig({
     url: `http://127.0.0.1:${PORT}/api/health`,
     reuseExistingServer: false,
     timeout: 60_000,
-    env: { DATABASE_URL, API_PORT: String(PORT), API_HOST: '127.0.0.1', WEB_ORIGIN: `http://127.0.0.1:${PORT}` },
+    // O Playwright sobe o webServer antes do globalSetup, que é quem cria e migra o banco de e2e:
+    // sem AUTO_MIGRATE=false a API tentaria migrar um banco que ainda não existe e não subiria.
+    env: { DATABASE_URL, API_PORT: String(PORT), API_HOST: '127.0.0.1', WEB_ORIGIN: `http://127.0.0.1:${PORT}`, AUTO_MIGRATE: 'false' },
   },
 });
